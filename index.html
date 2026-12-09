@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Attempt to Score Boost Study Tracker</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1332,8 +1333,8 @@
         <span>Continue with Google</span>
       </button>
 
-      <button type="button" class="btn btn-soft" style="width:100%; font-size:11px;" onclick="enterOfflinePreviewMode()">
-        Open Offline Preview Mode
+      <button type="button" id="gateOfflineFallbackBtn" class="btn btn-soft" style="display:none; width:100%; font-size:12px;" onclick="enterOfflinePreviewMode()">
+        Continue Offline (No Internet Connection)
       </button>
     </div>
   </div>
@@ -2402,14 +2403,29 @@
 
     let auth = null;
     let rtdb = null;
+    // Clear any stale Service Worker cache from older GitHub Pages builds
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.update().catch(() => {}));
+      }).catch(() => {});
+    }
+
+    let firebaseInitError = null;
     try {
       if (typeof firebase !== 'undefined') {
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         auth = firebase.auth();
         rtdb = firebase.database();
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+        auth.getRedirectResult().catch((err) => {
+          if (err && err.code) setTimeout(() => showGateAlert(cleanFirebaseError(err)), 200);
+        });
+      } else {
+        firebaseInitError = 'Firebase SDK failed to load. Check internet connection or ad-blocker.';
       }
-    } catch (e) {}
+    } catch (e) {
+      firebaseInitError = e?.message || 'Firebase initialization failed.';
+    }
 
     const DEFAULT_SUBCATS = [
       'Reasoning Ability & Puzzle',
@@ -2428,20 +2444,4 @@
         antiUninstallEnabled: false,
         autoBlock: true,
         soundEnabled: true,
-        puzzleCount: 2,
-        waitSeconds: 45,
-        overnightLock: {
-          enabled: true,
-          start: '00:00',
-          end: '06:00',
-          dailyResetHour: 6
-        },
-        streakDays: 5,
-        urgesResisted: 4,
-        shortsWatched: 12,
-        shortsLimit: 20,
-        apps: [
-          { id: 'fm-1', name: 'Instagram', category: 'Social', usedMins: 45, limitMins: 45, strict: true, sealInBox: true, color: '#ec4899' },
-          { id: 'fm-2', name: 'YouTube', category: 'Video', usedMins: 50, limitMins: 60, strict: true, sealInBox: true, color: '#ef4444' },
-          { id: 'fm-3', name: 'WhatsApp', category: 'Messaging', usedMins: 20, limitMins: 45, strict: false, sealInBox: false, color: '#10b981' },
-          { id: 'fm-4', name: 'BGMI / Games',
+        puzzle
