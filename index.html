@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2444,4 +2443,2127 @@
         antiUninstallEnabled: false,
         autoBlock: true,
         soundEnabled: true,
-        puzzle
+        puzzleCount: 2,
+        waitSeconds: 45,
+        overnightLock: {
+          enabled: true,
+          start: '00:00',
+          end: '06:00',
+          dailyResetHour: 6
+        },
+        streakDays: 5,
+        urgesResisted: 4,
+        shortsWatched: 12,
+        shortsLimit: 20,
+        apps: [
+          { id: 'fm-1', name: 'Instagram', category: 'Social', usedMins: 45, limitMins: 45, strict: true, sealInBox: true, color: '#ec4899' },
+          { id: 'fm-2', name: 'YouTube', category: 'Video', usedMins: 50, limitMins: 60, strict: true, sealInBox: true, color: '#ef4444' },
+          { id: 'fm-3', name: 'WhatsApp', category: 'Messaging', usedMins: 20, limitMins: 45, strict: false, sealInBox: false, color: '#10b981' },
+          { id: 'fm-4', name: 'BGMI / Games', category: 'Gaming', usedMins: 15, limitMins: 30, strict: true, sealInBox: true, color: '#f59e0b' },
+          { id: 'fm-5', name: 'X (Twitter)', category: 'Social', usedMins: 10, limitMins: 20, strict: true, sealInBox: true, color: '#3b82f6' },
+          { id: 'fm-6', name: 'Chrome', category: 'Browsing', usedMins: 5, limitMins: 30, strict: false, sealInBox: false, color: '#6366f1' }
+        ],
+        schedules: [
+          { id: 'fms-1', name: 'ASB Deep Study Block', start: '16:00', end: '18:30', scope: 'Social & Video', days: ['Mon','Tue','Wed','Thu','Fri'], enabled: true },
+          { id: 'fms-2', name: 'Morning Clarity', start: '06:00', end: '08:30', scope: 'All Distracting Apps', days: ['Mon','Tue','Wed','Thu','Fri','Sat'], enabled: true }
+        ],
+        focusHistory: [
+          { id: 'fmh-1', label: 'Mains Puzzle Practice', mins: 45, mode: 'strict', completedAt: 'Yesterday, 7:15 PM' },
+          { id: 'fmh-2', label: 'Quant DI Sprint', mins: 25, mode: 'strict', completedAt: 'Yesterday, 3:40 PM' }
+        ],
+        updatedAt: 0
+      };
+    }
+
+    function createEmptyDB() {
+      return {
+        logs: [],
+        todos: [],
+        customSubcats: [],
+        deletedIds: [],
+        settings: { theme: 'dark', accent: 'indigo', dailyGoalHours: 8 },
+        focusMode: createDefaultFocusMode(),
+        updatedAt: 0
+      };
+    }
+
+    let gateMode = 'login';
+    let currentUser = null;
+    let isCloudReady = false;
+    let activeCloudListenerRef = null;
+    let activeTodoLinkedId = null;
+
+    let db = createEmptyDB();
+    let activeDate = getLocalISODate(new Date());
+    let currentAnalyticsPeriod = 'day';
+    let todoFilterMode = 'activeDate';
+
+    let timerInterval = null;
+    let timerSeconds = 0;
+    let timerRunning = false;
+    let timerStartTimestamp = null;
+    let timerAccumulatedSecs = 0;
+
+    let subCatChartInstance = null;
+    let mainCatChartInstance = null;
+
+    // Focus Mode runtime state
+    let fmActiveTab = 'overview';
+    let fmCompareChartInst = null;
+    let fmCategoryChartInst = null;
+    let fmBlockedTarget = { type: 'app', id: null };
+    let fmVault = {
+      selectedMins: 25,
+      totalSeconds: 25 * 60,
+      remainingSeconds: 25 * 60,
+      running: false,
+      paused: false,
+      mode: 'strict',
+      label: 'ASB Banking Study',
+      intervalId: null
+    };
+    let fmChallenge = {
+      totalPuzzles: 2,
+      currentPuzzleIndex: 1,
+      expectedAnswer: 0,
+      waitTotal: 45,
+      waitRemaining: 45,
+      waitInterval: null,
+      inWaitPhase: false,
+      onSuccess: null
+    };
+
+    function getLocalISODate(d) {
+      const offset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - offset).toISOString().split('T')[0];
+    }
+
+    function getUserLocalCacheKey(uid) { return `asb_pro_cache_${uid}`; }
+    function safeGetLS(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+    function safeSetLS(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+
+    function showAsbToast(msg, type = 'info') {
+      const wrap = document.getElementById('asbToastContainer');
+      if (!wrap) return;
+      const el = document.createElement('div');
+      el.className = `fm-toast ${type === 'success' ? 'success' : type === 'warn' ? 'warn' : ''}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function ensureFocusModeObj() {
+      const def = createDefaultFocusMode();
+      if (!db.focusMode) db.focusMode = def;
+      db.focusMode = {
+        ...def,
+        ...db.focusMode,
+        overnightLock: { ...def.overnightLock, ...(db.focusMode.overnightLock || {}) },
+        windowsSync: {
+          enabled: false,
+          blockedSites: ['youtube.com', 'instagram.com', 'reddit.com'],
+          ...(db.focusMode.windowsSync || {})
+        },
+        apps: Array.isArray(db.focusMode.apps) ? db.focusMode.apps : def.apps,
+        schedules: Array.isArray(db.focusMode.schedules) ? db.focusMode.schedules : def.schedules,
+        focusHistory: Array.isArray(db.focusMode.focusHistory) ? db.focusMode.focusHistory : def.focusHistory
+      };
+      return db.focusMode;
+    }
+
+    // =========================================================================
+    // 2. AUTHENTICATION GATE
+    // =========================================================================
+    function switchGateTab(mode) {
+      gateMode = mode;
+      document.getElementById('tabGateLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('tabGateRegister').classList.toggle('active', mode === 'register');
+      document.getElementById('tabGateForgot').classList.toggle('active', mode === 'forgot');
+
+      document.getElementById('gateNameGroup').style.display = (mode === 'register') ? 'block' : 'none';
+      document.getElementById('gatePasswordGroup').style.display = (mode === 'forgot') ? 'none' : 'block';
+      document.getElementById('gateConfirmGroup').style.display = (mode === 'register') ? 'block' : 'none';
+      document.getElementById('gateForgotQuickLink').style.display = (mode === 'login') ? 'inline' : 'none';
+      document.getElementById('gateVerifyActions').style.display = 'none';
+
+      const submitBtn = document.getElementById('gateSubmitBtn');
+      if (mode === 'login') submitBtn.textContent = 'Sign In to My Account';
+      else if (mode === 'register') submitBtn.textContent = 'Create Account & Verify Email';
+      else submitBtn.textContent = 'Send Password Reset Link';
+
+      hideGateAlert();
+    }
+
+    function showGateAlert(msg, type = 'error') {
+      const box = document.getElementById('gateAlertBox');
+      box.style.display = 'block';
+      if (type === 'error') {
+        box.style.background = 'rgba(239, 68, 68, 0.14)';
+        box.style.color = '#f87171';
+        box.style.border = '1px solid rgba(239, 68, 68, 0.35)';
+      } else if (type === 'success') {
+        box.style.background = 'rgba(16, 185, 129, 0.14)';
+        box.style.color = '#34d399';
+        box.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+      } else {
+        box.style.background = 'rgba(245, 158, 11, 0.14)';
+        box.style.color = '#fbbf24';
+        box.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+      }
+      box.textContent = msg;
+    }
+
+    function hideGateAlert() { document.getElementById('gateAlertBox').style.display = 'none'; }
+
+    function togglePassVisibility(inputId) {
+      const inp = document.getElementById(inputId);
+      inp.type = (inp.type === 'password') ? 'text' : 'password';
+    }
+
+    function enterOfflinePreviewMode() {
+      currentUser = null;
+      isCloudReady = false;
+      document.getElementById('authGateScreen').style.display = 'none';
+      document.getElementById('appProtectedContent').style.display = 'block';
+      document.getElementById('headerUserEmail').textContent = 'Offline Mode';
+      document.getElementById('drawerUserEmailLabel').textContent = 'Offline Preview (Sign in for Cloud Sync)';
+      const cached = JSON.parse(safeGetLS('asb_pro_cache_offline') || 'null');
+      if (cached) db = { ...createEmptyDB(), ...cached };
+      ensureFocusModeObj();
+      applyThemeAndAccent();
+      populateSubcatDropdowns();
+      renderAll();
+      showAsbToast('Opened in Offline Preview Mode.');
+    }
+
+    async function handleGateSubmit() {
+      if (!auth) return showGateAlert((firebaseInitError || 'Firebase Auth unavailable.') + ' You can use Offline Preview Mode below.');
+      const email = document.getElementById('gateEmail').value.trim();
+      const pass = document.getElementById('gatePassword').value.trim();
+      const confirmPass = document.getElementById('gateConfirmPassword').value.trim();
+      const fullName = document.getElementById('gateUserName').value.trim();
+
+      if (!email || !email.includes('@')) return showGateAlert('Please enter a valid email address.');
+
+      if (gateMode === 'forgot') {
+        try {
+          showGateAlert('Sending password reset link...', 'info');
+          await auth.sendPasswordResetEmail(email);
+          showGateAlert(`Password reset email sent to ${email}. Check your inbox and spam folder.`, 'success');
+        } catch (err) { showGateAlert(cleanFirebaseError(err)); }
+        return;
+      }
+
+      if (!pass || pass.length < 6) return showGateAlert('Password must be at least 6 characters long.');
+
+      if (gateMode === 'register') {
+        if (pass !== confirmPass) return showGateAlert('Passwords do not match.');
+        try {
+          showGateAlert('Creating your account...', 'info');
+          const cred = await auth.createUserWithEmailAndPassword(email, pass);
+          if (fullName) await cred.user.updateProfile({ displayName: fullName }).catch(() => {});
+          await cred.user.sendEmailVerification();
+          document.getElementById('gateVerifyActions').style.display = 'flex';
+          showGateAlert(`Account created! Verification link sent to ${email}.`, 'success');
+        } catch (err) { showGateAlert(cleanFirebaseError(err)); }
+        return;
+      }
+
+      try {
+        showGateAlert('Signing in and syncing your study data...', 'info');
+        const cred = await auth.signInWithEmailAndPassword(email, pass);
+        await cred.user.reload();
+        if (!cred.user.emailVerified) {
+          document.getElementById('gateVerifyActions').style.display = 'flex';
+          return showGateAlert('Your email is not verified yet. Please check your inbox.', 'info');
+        }
+        unlockAppForUser(cred.user);
+      } catch (err) { showGateAlert(cleanFirebaseError(err)); }
+    }
+
+    async function checkEmailVerifiedNow() {
+      if (!auth || !auth.currentUser) return showGateAlert('Please sign in first.');
+      try {
+        await auth.currentUser.reload();
+        if (auth.currentUser.emailVerified) {
+          document.getElementById('gateVerifyActions').style.display = 'none';
+          unlockAppForUser(auth.currentUser);
+        } else {
+          showGateAlert('Email is not verified yet. Please click the link in your inbox.', 'error');
+        }
+      } catch (err) { showGateAlert(cleanFirebaseError(err)); }
+    }
+
+    async function resendVerificationLink() {
+      if (!auth || !auth.currentUser) return showGateAlert('Please sign in first.');
+      try {
+        await auth.currentUser.sendEmailVerification();
+        showGateAlert(`Verification email sent again to ${auth.currentUser.email}.`, 'success');
+      } catch (err) { showGateAlert(cleanFirebaseError(err)); }
+    }
+
+    async function signInWithGoogleAccount() {
+      if (!auth) return showGateAlert((firebaseInitError || 'Firebase Auth unavailable.') + ' You can use Offline Preview Mode below.');
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        showGateAlert('Opening Google Sign-In...', 'info');
+        await auth.signInWithPopup(provider);
+      } catch (err) {
+        if (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request' || err.code === 'auth/operation-not-supported-in-this-environment') {
+          try { await auth.signInWithRedirect(provider); } catch (e) { showGateAlert(cleanFirebaseError(e)); }
+        } else {
+          showGateAlert(cleanFirebaseError(err));
+        }
+      }
+    }
+
+    function cleanFirebaseError(err) {
+      if (!err || !err.code) return err?.message || 'Authentication error occurred.';
+      switch (err.code) {
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+          return 'Incorrect email or password (auth/invalid-credential). If you signed up with Google, use Continue with Google below, or tap Forgot to reset your password.';
+        case 'auth/user-not-found':
+          return 'No account found with this email (auth/user-not-found). Switch to Sign Up first.';
+        case 'auth/email-already-in-use':
+          return 'This email is already registered (auth/email-already-in-use). Switch to Sign In or tap Forgot.';
+        case 'auth/too-many-requests':
+          return 'Too many attempts (auth/too-many-requests). Please wait a minute and try again.';
+        case 'auth/unauthorized-domain':
+          return `This domain (${window.location.hostname}) is not authorized in Firebase Console. Go to Firebase Console -> Authentication -> Settings -> Authorized domains and add "${window.location.hostname}".`;
+        case 'auth/network-request-failed': {
+          const fb = document.getElementById('gateOfflineFallbackBtn');
+          if (fb) fb.style.display = 'inline-flex';
+          return 'Network error (auth/network-request-failed). Check your internet connection or continue offline below.';
+        }
+        default:
+          return `${err.message.replace('Firebase: ', '')} (${err.code})`;
+      }
+    }
+
+    // =========================================================================
+    // 3. REAL-TIME FIREBASE SYNC & SMART MERGE
+    // =========================================================================
+    if (auth) {
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          const isEmailProvider = user.providerData.some(p => p.providerId === 'password');
+          const isGoogleProvider = user.providerData.some(p => p.providerId === 'google.com');
+          if (isEmailProvider && !isGoogleProvider && !user.emailVerified) {
+            document.getElementById('authGateScreen').style.display = 'flex';
+            document.getElementById('appProtectedContent').style.display = 'none';
+            document.getElementById('gateVerifyActions').style.display = 'flex';
+            showGateAlert(`Logged in as ${user.email}. Waiting for email verification.`, 'info');
+            return;
+          }
+          unlockAppForUser(user);
+        } else {
+          currentUser = null;
+          isCloudReady = false;
+          if (activeCloudListenerRef) { activeCloudListenerRef.off(); activeCloudListenerRef = null; }
+          document.getElementById('authGateScreen').style.display = 'flex';
+          document.getElementById('appProtectedContent').style.display = 'none';
+        }
+      });
+    }
+
+    function unlockAppForUser(user) {
+      currentUser = user;
+      isCloudReady = false;
+      document.getElementById('authGateScreen').style.display = 'none';
+      document.getElementById('appProtectedContent').style.display = 'block';
+      document.getElementById('headerUserEmail').textContent = user.email;
+      document.getElementById('drawerUserEmailLabel').textContent = user.email;
+      loadLocalCacheAndMigrateLegacy(user);
+      startRealtimeCloudSync(user.uid);
+    }
+
+    function loadLocalCacheAndMigrateLegacy(user) {
+      const cached = JSON.parse(safeGetLS(getUserLocalCacheKey(user.uid)) || 'null');
+      db = cached ? { ...createEmptyDB(), ...cached } : createEmptyDB();
+      const userEmail = (user.email || '').toLowerCase().trim();
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('proBankingTrackerDB_') || k === 'asb_active_session_v3')) {
+            const oldObj = JSON.parse(localStorage.getItem(k) || 'null');
+            if (oldObj && (oldObj.logs || oldObj.todos)) {
+              const oldOwner = (oldObj.auth?.email || oldObj.ownerEmail || '').toLowerCase().trim();
+              if (!oldOwner || oldOwner === userEmail) db = smartMergeDatabases(db, oldObj);
+            }
+          }
+        }
+      } catch (e) {}
+      ensureFocusModeObj();
+      applyThemeAndAccent();
+      populateSubcatDropdowns();
+      renderAll();
+    }
+
+    function smartMergeDatabases(baseDB, incomingDB) {
+      if (!incomingDB) return baseDB;
+      const delSet = new Set([...(baseDB.deletedIds || []), ...(incomingDB.deletedIds || [])]);
+
+      const logMap = new Map();
+      (baseDB.logs || []).forEach(l => { if (l && l.id && !delSet.has(l.id)) logMap.set(l.id, l); });
+      (incomingDB.logs || []).forEach(l => {
+        if (l && l.id && !delSet.has(l.id)) {
+          const ex = logMap.get(l.id);
+          if (!ex || (l.updatedAt || 0) >= (ex.updatedAt || 0)) logMap.set(l.id, l);
+        }
+      });
+
+      const todoMap = new Map();
+      (baseDB.todos || []).forEach(t => { if (t && t.id && !delSet.has(t.id)) todoMap.set(t.id, t); });
+      (incomingDB.todos || []).forEach(t => {
+        if (t && t.id && !delSet.has(t.id)) {
+          const ex = todoMap.get(t.id);
+          if (!ex || (t.updatedAt || 0) >= (ex.updatedAt || 0)) todoMap.set(t.id, t);
+        }
+      });
+
+      const subcatSet = new Set([...(baseDB.customSubcats || []), ...(incomingDB.customSubcats || [])]);
+      const useIncoming = (incomingDB.updatedAt || 0) >= (baseDB.updatedAt || 0);
+      const mergedSettings = useIncoming
+        ? { ...(baseDB.settings || {}), ...(incomingDB.settings || {}) }
+        : { ...(incomingDB.settings || {}), ...(baseDB.settings || {}) };
+
+      const baseFM = baseDB.focusMode || createDefaultFocusMode();
+      const incFM = incomingDB.focusMode || null;
+      const mergedFM = (incFM && (incFM.updatedAt || 0) >= (baseFM.updatedAt || 0))
+        ? { ...createDefaultFocusMode(), ...baseFM, ...incFM, overnightLock: { ...createDefaultFocusMode().overnightLock, ...(baseFM.overnightLock || {}), ...(incFM.overnightLock || {}) } }
+        : baseFM;
+
+      return {
+        logs: Array.from(logMap.values()).sort((a, b) => b.id - a.id),
+        todos: Array.from(todoMap.values()).sort((a, b) => b.id - a.id),
+        customSubcats: Array.from(subcatSet),
+        deletedIds: Array.from(delSet),
+        settings: mergedSettings,
+        focusMode: mergedFM,
+        updatedAt: Math.max(baseDB.updatedAt || 0, incomingDB.updatedAt || 0)
+      };
+    }
+
+    function startRealtimeCloudSync(uid) {
+      if (!rtdb) return;
+      if (activeCloudListenerRef) activeCloudListenerRef.off();
+      const statusEl = document.getElementById('syncStatusMsg');
+      const dotEl = document.getElementById('headerSyncDot');
+      dotEl.classList.add('syncing');
+      statusEl.textContent = 'Syncing data from Firebase...';
+      statusEl.style.color = '#f59e0b';
+
+      const userRef = rtdb.ref('asb_users/' + uid);
+      activeCloudListenerRef = userRef;
+
+      userRef.on('value', (snapshot) => {
+        const cloudData = snapshot.val();
+        dotEl.classList.remove('syncing');
+        dotEl.classList.add('online');
+
+        if (cloudData) {
+          db = smartMergeDatabases(db, cloudData);
+          safeSetLS(getUserLocalCacheKey(uid), JSON.stringify(db));
+          if (!isCloudReady) {
+            isCloudReady = true;
+            const localCount = (db.logs?.length || 0) + (db.todos?.length || 0);
+            const cloudCount = (cloudData.logs?.length || 0) + (cloudData.todos?.length || 0);
+            if (localCount > cloudCount || !cloudData.focusMode) pushToCloud();
+          }
+        } else {
+          isCloudReady = true;
+          pushToCloud();
+        }
+
+        document.getElementById('dailyGoalInput').value = db.settings.dailyGoalHours || 8;
+        applyThemeAndAccent();
+        populateSubcatDropdowns();
+        renderAll();
+        statusEl.textContent = `Cloud Synced (${new Date().toLocaleTimeString()})`;
+        statusEl.style.color = '#10b981';
+      }, (error) => {
+        dotEl.classList.remove('syncing');
+        statusEl.textContent = 'Sync Error: ' + error.message;
+        statusEl.style.color = '#ef4444';
+      });
+    }
+
+    function saveDB(pushCloud = true) {
+      db.updatedAt = Date.now();
+      ensureFocusModeObj().updatedAt = db.updatedAt;
+      if (currentUser) safeSetLS(getUserLocalCacheKey(currentUser.uid), JSON.stringify(db));
+      else safeSetLS('asb_pro_cache_offline', JSON.stringify(db));
+      renderAll();
+      if (pushCloud && currentUser && isCloudReady) pushToCloud();
+    }
+
+    async function pushToCloud() {
+      if (!rtdb || !currentUser || !isCloudReady) return;
+      const statusEl = document.getElementById('syncStatusMsg');
+      const dotEl = document.getElementById('headerSyncDot');
+      try {
+        dotEl.classList.add('syncing');
+        await rtdb.ref('asb_users/' + currentUser.uid).set({
+          ownerEmail: currentUser.email || '',
+          logs: db.logs || [],
+          todos: db.todos || [],
+          customSubcats: db.customSubcats || [],
+          deletedIds: db.deletedIds || [],
+          settings: db.settings || { theme: 'dark', accent: 'indigo', dailyGoalHours: 8 },
+          focusMode: ensureFocusModeObj(),
+          updatedAt: db.updatedAt || Date.now()
+        });
+        dotEl.classList.remove('syncing');
+        dotEl.classList.add('online');
+        statusEl.textContent = `Firebase Synced (${new Date().toLocaleTimeString()})`;
+        statusEl.style.color = '#10b981';
+      } catch (err) {
+        dotEl.classList.remove('syncing');
+        statusEl.textContent = 'Saved Locally (Will auto-sync when online)';
+        statusEl.style.color = '#f59e0b';
+      }
+    }
+
+    async function forceFullSync() {
+      if (!currentUser || !rtdb) return showAsbToast('Sign in with your Firebase account to sync with cloud.', 'warn');
+      try {
+        const snap = await rtdb.ref('asb_users/' + currentUser.uid).once('value');
+        if (snap.exists()) db = smartMergeDatabases(db, snap.val());
+        isCloudReady = true;
+        await pushToCloud();
+        renderAll();
+        showAsbToast('Cloud sync complete.', 'success');
+      } catch (e) { showAsbToast('Sync failed. Check your internet connection.', 'warn'); }
+    }
+
+    async function sendPasswordResetToCurrentUser() {
+      if (!auth || !currentUser || !currentUser.email) return showAsbToast('Sign in with an email account first.', 'warn');
+      try {
+        await auth.sendPasswordResetEmail(currentUser.email);
+        showAsbToast(`Password reset link sent to ${currentUser.email}.`, 'success');
+      } catch (err) { showAsbToast('Error: ' + err.message, 'warn'); }
+    }
+
+    async function logoutAccount() {
+      toggleDrawer(false);
+      closeFocusModeApp();
+      if (auth && currentUser) await auth.signOut();
+      else {
+        document.getElementById('authGateScreen').style.display = 'flex';
+        document.getElementById('appProtectedContent').style.display = 'none';
+      }
+    }
+
+    // =========================================================================
+    // 4. INITIALIZATION, CLOCK, VISIBILITY & THEME
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const offlineBtn = document.getElementById('gateOfflineFallbackBtn');
+      if (offlineBtn && (!navigator.onLine || !auth)) {
+        offlineBtn.style.display = 'inline-flex';
+      }
+      document.getElementById('activeDatePicker').value = activeDate;
+      setTodoQuickDate(0, 'pillToday');
+      updateClock();
+      setInterval(updateClock, 1000);
+      updateNetworkStatusUI();
+      ensureFocusModeObj();
+      populateSubcatDropdowns();
+      renderAll();
+    });
+
+    window.addEventListener('online', updateNetworkStatusUI);
+    window.addEventListener('offline', updateNetworkStatusUI);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (timerRunning && timerStartTimestamp) {
+          timerSeconds = timerAccumulatedSecs + Math.floor((Date.now() - timerStartTimestamp) / 1000);
+          document.getElementById('timerDisplay').textContent = formatSecondsHMS(timerSeconds);
+        }
+        if (fmChallenge.inWaitPhase && fmChallenge.waitRemaining > 0) {
+          const g = document.getElementById('fmWaitGuidance');
+          if (g) g.textContent = 'Timer resumed — stay on this screen until the countdown finishes.';
+        }
+      } else if (fmChallenge.inWaitPhase && fmChallenge.waitRemaining > 0) {
+        const g = document.getElementById('fmWaitGuidance');
+        if (g) g.textContent = 'Countdown paused because you left this screen.';
+      }
+    });
+
+    function updateNetworkStatusUI() {
+      const badge = document.getElementById('networkStatusBadge');
+      if (!badge) return;
+      if (navigator.onLine) {
+        badge.textContent = 'Online — Real-Time Sync Active';
+        badge.style.color = '#10b981';
+      } else {
+        badge.textContent = 'Offline — Saving Locally';
+        badge.style.color = '#f59e0b';
+      }
+    }
+
+    function toggleThemeMode() {
+      db.settings.theme = (db.settings.theme === 'light') ? 'dark' : 'light';
+      applyThemeAndAccent();
+      saveDB(true);
+    }
+
+    function setAccentColor(accentName, el) {
+      db.settings.accent = accentName;
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+      if (el) el.classList.add('active');
+      applyThemeAndAccent();
+      saveDB(true);
+    }
+
+    function applyThemeAndAccent() {
+      const isLight = db.settings.theme === 'light';
+      document.body.classList.toggle('light-mode', isLight);
+      const currentAccent = db.settings.accent || 'indigo';
+      document.body.setAttribute('data-accent', currentAccent);
+      document.querySelectorAll('.color-swatch').forEach(s => {
+        s.classList.toggle('active', s.getAttribute('data-swatch') === currentAccent);
+      });
+      const icon = isLight ? '🌙' : '☀️';
+      document.getElementById('themeToggleBtn').textContent = icon;
+      document.getElementById('bottomThemeIcon').textContent = icon;
+      document.getElementById('drawerThemeBtn').textContent = isLight ? 'Switch to Night Mode' : 'Switch to Day Mode';
+      renderAnalytics();
+      if (document.getElementById('asbFocusModePage').classList.contains('open')) renderFocusModeAll();
+    }
+
+    function updateDailyGoal(val) {
+      db.settings.dailyGoalHours = Math.max(1, parseInt(val) || 8);
+      saveDB(true);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const clockEl = document.getElementById('liveClockDrawer');
+      if (clockEl) clockEl.textContent = `Current Time: ${dateStr} • ${timeStr}`;
+    }
+
+    function populateSubcatDropdowns() {
+      const allSubcats = [...DEFAULT_SUBCATS, ...(db.customSubcats || [])];
+      document.querySelectorAll('.subcat-dropdown').forEach(sel => {
+        const currentVal = sel.value;
+        sel.innerHTML = allSubcats.map(sc => `<option value="${escapeHtml(sc)}">${escapeHtml(sc)}</option>`).join('');
+        if (currentVal && allSubcats.includes(currentVal)) sel.value = currentVal;
+      });
+    }
+
+    function addCustomSubcat() {
+      const inp = document.getElementById('newSubcatInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      if (!db.customSubcats.includes(val)) {
+        db.customSubcats.push(val);
+        populateSubcatDropdowns();
+        saveDB(true);
+        showAsbToast(`Added sub-category "${val}".`, 'success');
+      }
+      inp.value = '';
+    }
+
+    // =========================================================================
+    // 5. DATE NAVIGATION & STUDY TRACKER LOGIC
+    // =========================================================================
+    function changeActiveDate(val) {
+      if (!val) return;
+      activeDate = val;
+      document.getElementById('activeDatePicker').value = activeDate;
+      const today = getLocalISODate(new Date());
+      const formatted = new Date(activeDate + 'T00:00:00').toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+      const displayLabel = (activeDate === today) ? `Today (${formatted})` : formatted;
+      document.getElementById('headerActiveDateText').textContent = (activeDate === today) ? 'Today' : formatted;
+      document.getElementById('loggerActiveDateBadge').textContent = displayLabel;
+      document.getElementById('pinnedDateTitle').textContent = displayLabel;
+      renderAll();
+    }
+
+    function shiftActiveDate(days) {
+      const d = new Date(activeDate + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      changeActiveDate(getLocalISODate(d));
+    }
+
+    function setTodayDate() { changeActiveDate(getLocalISODate(new Date())); }
+    function toggleDrawer(open) { document.getElementById('drawerOverlay').classList.toggle('open', Boolean(open)); }
+
+    function handleLoggerCategoryChange() {
+      const mainCat = document.getElementById('mainCategory').value;
+      const isStudy = (mainCat === 'Video Class / Lecture' || mainCat === 'Self Study & Practice');
+      document.getElementById('loggerSubcatWrapper').style.display = isStudy ? 'block' : 'none';
+      document.getElementById('generalNoteWrapper').style.display = isStudy ? 'none' : 'block';
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('startPauseBtn');
+      if (!timerRunning) {
+        timerRunning = true;
+        timerStartTimestamp = Date.now();
+        btn.textContent = '⏸ Pause';
+        timerInterval = setInterval(() => {
+          timerSeconds = timerAccumulatedSecs + Math.floor((Date.now() - timerStartTimestamp) / 1000);
+          document.getElementById('timerDisplay').textContent = formatSecondsHMS(timerSeconds);
+        }, 1000);
+      } else {
+        timerRunning = false;
+        timerAccumulatedSecs = timerSeconds;
+        timerStartTimestamp = null;
+        btn.textContent = '▶ Resume';
+        clearInterval(timerInterval);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerSeconds = 0;
+      timerAccumulatedSecs = 0;
+      timerStartTimestamp = null;
+      document.getElementById('startPauseBtn').textContent = '▶ Start';
+      document.getElementById('timerDisplay').textContent = '00:00:00';
+    }
+
+    function saveTimerSession() {
+      if (timerSeconds < 10) return showAsbToast('Run the timer for at least 10 seconds or log time manually.', 'warn');
+      recordActivity(Math.max(1, Math.round(timerSeconds / 60)));
+      resetTimer();
+    }
+
+    function quickLogMinutes(mins) { recordActivity(mins); }
+
+    function addManualEntry() {
+      const h = parseInt(document.getElementById('manualHours').value) || 0;
+      const m = parseInt(document.getElementById('manualMins').value) || 0;
+      const totalMins = (h * 60) + m;
+      if (totalMins <= 0) return showAsbToast('Please enter valid hours or minutes.', 'warn');
+      recordActivity(totalMins);
+      document.getElementById('manualHours').value = '';
+      document.getElementById('manualMins').value = '';
+    }
+
+    function recordActivity(minutes) {
+      const mainCategory = document.getElementById('mainCategory').value;
+      const isStudy = (mainCategory === 'Video Class / Lecture' || mainCategory === 'Self Study & Practice');
+      const subCategory = isStudy ? document.getElementById('subCategory').value : mainCategory;
+      const note = isStudy ? document.getElementById('classNote').value.trim() : document.getElementById('generalNote').value.trim();
+      const finalNote = note || (isStudy ? 'Study Session' : mainCategory);
+
+      db.logs.unshift({
+        id: Date.now(), updatedAt: Date.now(), date: activeDate,
+        mainCategory, subCategory, note: finalNote, minutes, isStudy, ownerEmail: currentUser?.email || ''
+      });
+
+      if (activeTodoLinkedId) {
+        const linked = db.todos.find(t => t.id === activeTodoLinkedId);
+        if (linked) { linked.done = true; linked.updatedAt = Date.now(); }
+        activeTodoLinkedId = null;
+      } else if (note) {
+        const match = db.todos.find(t => t.date === activeDate && !t.done && t.note.toLowerCase().trim() === note.toLowerCase());
+        if (match) { match.done = true; match.updatedAt = Date.now(); }
+      }
+
+      document.getElementById('classNote').value = '';
+      document.getElementById('generalNote').value = '';
+      saveDB(true);
+      showAsbToast(`Logged ${formatMinsHM(minutes)} (${finalNote}).`, 'success');
+    }
+
+    function deleteLog(id) {
+      db.logs = db.logs.filter(l => l.id !== id);
+      if (!db.deletedIds.includes(id)) db.deletedIds.push(id);
+      saveDB(true);
+    }
+
+    function handleTodoCategoryChange() {
+      const mainCat = document.getElementById('todoMainCategory').value;
+      const isStudy = (mainCat === 'Video Class / Lecture' || mainCat === 'Self Study & Practice');
+      document.getElementById('todoSubcatWrapper').style.display = isStudy ? 'block' : 'none';
+      document.getElementById('todoGeneralNoteWrapper').style.display = isStudy ? 'none' : 'block';
+    }
+
+    function setTodoQuickDate(offsetDays, pillId) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      document.getElementById('todoTargetDate').value = getLocalISODate(d);
+      document.querySelectorAll('#todoSection .date-pill').forEach(p => p.classList.remove('active'));
+      if (pillId && document.getElementById(pillId)) document.getElementById(pillId).classList.add('active');
+    }
+
+    function clearTodoPillHighlight() { document.querySelectorAll('#todoSection .date-pill').forEach(p => p.classList.remove('active')); }
+
+    function addStructuredTodo() {
+      const targetDate = document.getElementById('todoTargetDate').value || activeDate;
+      const mainCategory = document.getElementById('todoMainCategory').value;
+      const isStudy = (mainCategory === 'Video Class / Lecture' || mainCategory === 'Self Study & Practice');
+      const subCategory = isStudy ? document.getElementById('todoSubCategory').value : mainCategory;
+      const note = isStudy ? document.getElementById('todoClassNote').value.trim() : document.getElementById('todoGeneralNote').value.trim();
+      if (!note) return showAsbToast('Please enter a class name or task target.', 'warn');
+
+      db.todos.unshift({
+        id: Date.now(), updatedAt: Date.now(), date: targetDate,
+        mainCategory, subCategory, note, isStudy, done: false, ownerEmail: currentUser?.email || ''
+      });
+      document.getElementById('todoClassNote').value = '';
+      document.getElementById('todoGeneralNote').value = '';
+      saveDB(true);
+      showAsbToast('Task added to planner.', 'success');
+    }
+
+    function loadTodoIntoLogger(id) {
+      const t = db.todos.find(item => item.id === id);
+      if (!t) return;
+      activeTodoLinkedId = t.id;
+      document.getElementById('mainCategory').value = t.mainCategory;
+      handleLoggerCategoryChange();
+      if (t.isStudy) {
+        document.getElementById('subCategory').value = t.subCategory;
+        document.getElementById('classNote').value = t.note;
+      } else {
+        document.getElementById('generalNote').value = t.note;
+      }
+      document.getElementById('trackerSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function toggleTodo(id) {
+      const item = db.todos.find(t => t.id === id);
+      if (item) { item.done = !item.done; item.updatedAt = Date.now(); }
+      saveDB(true);
+    }
+
+    function deleteTodo(id) {
+      db.todos = db.todos.filter(t => t.id !== id);
+      if (!db.deletedIds.includes(id)) db.deletedIds.push(id);
+      saveDB(true);
+    }
+
+    function setTodoFilter(mode) { todoFilterMode = mode; renderTodos(); }
+
+    // =========================================================================
+    // 6. RENDER STUDY TRACKER VIEWS
+    // =========================================================================
+    function renderAll() {
+      renderFocusShortcutBadge();
+      renderPinnedTodos();
+      renderTodayLogs();
+      renderTodos();
+      renderAnalytics();
+      renderDrawerStats();
+      if (document.getElementById('asbFocusModePage').classList.contains('open')) renderFocusModeAll();
+    }
+
+    function fmTotalScreenMins() {
+      return ensureFocusModeObj().apps.reduce((s, a) => s + Number(a.usedMins || 0), 0);
+    }
+
+    function fmIsOvernightLockNow() {
+      const fm = ensureFocusModeObj();
+      if (!fm.overnightLock || !fm.overnightLock.enabled) return false;
+      const now = new Date();
+      const curMins = now.getHours() * 60 + now.getMinutes();
+      const [sh, sm] = (fm.overnightLock.start || '00:00').split(':').map(Number);
+      const [eh, em] = (fm.overnightLock.end || '06:00').split(':').map(Number);
+      const startMins = sh * 60 + sm;
+      const endMins = eh * 60 + em;
+      if (startMins <= endMins) return curMins >= startMins && curMins < endMins;
+      return curMins >= startMins || curMins < endMins; // Cross-midnight window (e.g. 23:30 to 06:00)
+    }
+
+    function formatTime12h(hhmm) {
+      const [h, m] = (hhmm || '00:00').split(':').map(Number);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+
+    function renderFocusShortcutBadge() {
+      const fm = ensureFocusModeObj();
+      const timeStr = formatMinsHM(fmTotalScreenMins());
+      const pill = document.getElementById('btnOpenFocusModeShortcut');
+      const txt = document.getElementById('shortcutScreenTimeText');
+      const drawerVal = document.getElementById('drawerScreenTimeVal');
+      if (txt) txt.textContent = fmVault.running ? formatClockMMSS(fmVault.remainingSeconds) : timeStr;
+      if (drawerVal) drawerVal.textContent = timeStr;
+      if (pill) pill.classList.toggle('locked-state', Boolean(fm.strictLimitsLocked || fmVault.running || fmIsOvernightLockNow()));
+    }
+
+    function renderDrawerStats() {
+      const totalStudyMins = (db.logs || []).filter(l => l.isStudy).reduce((a, b) => a + (b.minutes || 0), 0);
+      const doneTasks = (db.todos || []).filter(t => t.done).length;
+      const studyDates = new Set((db.logs || []).filter(l => l.isStudy && l.minutes > 0).map(l => l.date));
+      let streak = 0;
+      const cursor = new Date();
+      for (let i = 0; i < 365; i++) {
+        const iso = getLocalISODate(cursor);
+        if (studyDates.has(iso)) streak++;
+        else if (i > 0) break;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      document.getElementById('drawerStreakVal').textContent = `${streak} ${streak === 1 ? 'Day' : 'Days'}`;
+      document.getElementById('drawerLifetimeStudy').textContent = formatMinsHM(totalStudyMins);
+      document.getElementById('drawerDoneTasks').textContent = String(doneTasks);
+    }
+
+    function renderPinnedTodos() {
+      const strip = document.getElementById('pinnedTodoStrip');
+      const dayTodos = db.todos.filter(t => t.date === activeDate);
+      document.getElementById('pinnedCountBadge').textContent = `${dayTodos.filter(t => !t.done).length} Pending`;
+      const dayStudyMins = db.logs.filter(l => l.date === activeDate && l.isStudy).reduce((a, b) => a + b.minutes, 0);
+      const goalMins = (db.settings.dailyGoalHours || 8) * 60;
+      const pct = Math.min(100, Math.round((dayStudyMins / goalMins) * 100));
+      document.getElementById('dailyGoalText').textContent = `Target (${db.settings.dailyGoalHours || 8}h): ${pct}%`;
+      document.getElementById('dailyGoalFill').style.width = `${pct}%`;
+
+      if (dayTodos.length === 0) {
+        strip.innerHTML = `<div style="font-size:11px; color:var(--muted); padding:4px 0;">No tasks scheduled for this date yet. Add one in the To-Do Planner below.</div>`;
+        return;
+      }
+
+      strip.innerHTML = dayTodos.map(t => `
+        <div class="pinned-chip" style="opacity:${t.done ? '0.55' : '1'}">
+          <div class="pinned-chip-top">
+            <span class="badge">${escapeHtml(t.isStudy ? t.subCategory : t.mainCategory)}</span>
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-primary btn-xs" onclick="loadTodoIntoLogger(${t.id})">▶ Start</button>
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${t.id})" />
+            </div>
+          </div>
+          <div style="font-weight:700; color:var(--text); text-decoration:${t.done ? 'line-through' : 'none'};">${escapeHtml(t.note)}</div>
+          <div style="font-size:10px; color:var(--muted);">${escapeHtml(t.mainCategory)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderTodayLogs() {
+      const container = document.getElementById('todayLogList');
+      const q = (document.getElementById('logSearchInput')?.value || '').toLowerCase().trim();
+      let dayLogs = db.logs.filter(l => l.date === activeDate);
+      document.getElementById('selectedDateTotalLabel').textContent = formatMinsHM(dayLogs.reduce((acc, l) => acc + l.minutes, 0));
+      if (q) dayLogs = dayLogs.filter(l => l.note.toLowerCase().includes(q) || l.subCategory.toLowerCase().includes(q) || l.mainCategory.toLowerCase().includes(q));
+      if (dayLogs.length === 0) {
+        container.innerHTML = `<div style="color:var(--muted); font-size:12px; text-align:center; padding:14px;">No sessions logged on this date yet.</div>`;
+        return;
+      }
+      container.innerHTML = dayLogs.map(l => `
+        <div class="log-item">
+          <div class="log-meta">
+            <div>
+              <span class="badge">${escapeHtml(l.mainCategory)}</span>
+              ${l.isStudy ? `<span class="badge badge-sub">${escapeHtml(l.subCategory)}</span>` : ''}
+            </div>
+            <div style="font-weight:600; color:var(--text); margin-top:2px;">${escapeHtml(l.note)}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-weight:800; color:var(--accent-text); white-space:nowrap;">${formatMinsHM(l.minutes)}</span>
+            <button class="del-btn" onclick="deleteLog(${l.id})">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderTodos() {
+      const container = document.getElementById('todoList');
+      const d = new Date(); d.setDate(d.getDate() + 1);
+      const tomorrowDate = getLocalISODate(d);
+      let filtered = db.todos;
+      if (todoFilterMode === 'activeDate') filtered = db.todos.filter(t => t.date === activeDate);
+      else if (todoFilterMode === 'tomorrow') filtered = db.todos.filter(t => t.date === tomorrowDate);
+      document.getElementById('todoTotalBadge').textContent = `${filtered.length} Tasks`;
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="color:var(--muted); font-size:12px; text-align:center; padding:14px;">No tasks found for this filter.</div>`;
+        return;
+      }
+      container.innerHTML = filtered.map(t => `
+        <div class="todo-item">
+          <div class="log-meta" style="flex:1;">
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <span class="badge badge-date">${escapeHtml(t.date)}</span>
+              <span class="badge">${escapeHtml(t.mainCategory)}</span>
+              ${t.isStudy ? `<span class="badge badge-sub">${escapeHtml(t.subCategory)}</span>` : ''}
+            </div>
+            <label style="display:flex; align-items:center; gap:7px; margin-top:4px; cursor:pointer; color:${t.done ? 'var(--muted)' : 'var(--text)'}; text-decoration:${t.done ? 'line-through' : 'none'}; font-size:12px; font-weight:600;">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${t.id})" />
+              ${escapeHtml(t.note)}
+            </label>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <button class="btn btn-primary btn-xs" onclick="loadTodoIntoLogger(${t.id})">▶ Start</button>
+            <button class="del-btn" onclick="deleteTodo(${t.id})">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function setAnalyticsPeriod(period, btnEl) {
+      currentAnalyticsPeriod = period;
+      document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      const labelMap = { day: 'Selected Day', week: 'Weekly (7 Days)', month: 'Monthly (30 Days)' };
+      document.getElementById('subcatPeriodBadge').textContent = labelMap[period];
+      document.getElementById('mainCatPeriodBadge').textContent = labelMap[period];
+      renderAnalytics();
+    }
+
+    function getLogsForPeriod(period) {
+      const refDate = new Date(activeDate + 'T00:00:00');
+      return db.logs.filter(log => {
+        if (period === 'day') return log.date === activeDate;
+        const diffDays = (refDate - new Date(log.date + 'T00:00:00')) / 86400000;
+        if (period === 'week') return diffDays >= 0 && diffDays < 7;
+        if (period === 'month') return diffDays >= 0 && diffDays < 30;
+        return false;
+      });
+    }
+
+    function renderAnalytics() {
+      const dayLogs = getLogsForPeriod('day');
+      const weekLogs = getLogsForPeriod('week');
+      const monthLogs = getLogsForPeriod('month');
+      const periodLogs = getLogsForPeriod(currentAnalyticsPeriod);
+
+      const todayStudyFormatted = formatMinsHM(dayLogs.filter(l => l.isStudy).reduce((a, b) => a + b.minutes, 0));
+      document.getElementById('sumStudyDay').textContent = todayStudyFormatted;
+      const topStudyEl = document.getElementById('topBarStudyTimeVal');
+      if (topStudyEl) topStudyEl.textContent = todayStudyFormatted;
+      document.getElementById('sumStudyWeek').textContent = formatMinsHM(weekLogs.filter(l => l.isStudy).reduce((a, b) => a + b.minutes, 0));
+      document.getElementById('sumStudyMonth').textContent = formatMinsHM(monthLogs.filter(l => l.isStudy).reduce((a, b) => a + b.minutes, 0));
+      document.getElementById('sumSleepPeriod').textContent = formatMinsHM(periodLogs.filter(l => l.mainCategory === 'Sleep').reduce((a, b) => a + b.minutes, 0));
+
+      const subCatTotals = {};
+      [...DEFAULT_SUBCATS, ...(db.customSubcats || [])].forEach(sc => subCatTotals[sc] = 0);
+      periodLogs.filter(l => l.isStudy).forEach(l => { subCatTotals[l.subCategory] = (subCatTotals[l.subCategory] || 0) + l.minutes; });
+
+      const mainCatTotals = {
+        'Video Class / Lecture': 0, 'Self Study & Practice': 0, 'Sleep': 0, 'Social Media': 0, 'Daily Routine / Other': 0
+      };
+      periodLogs.forEach(l => { mainCatTotals[l.mainCategory] = (mainCatTotals[l.mainCategory] || 0) + l.minutes; });
+
+      renderBarsAndChart('subCategoryBars', 'subCategoryPieChart', subCatTotals, true);
+      renderBarsAndChart('mainCategoryBars', 'mainCategoryPieChart', mainCatTotals, false);
+    }
+
+    function renderBarsAndChart(barsContainerId, canvasId, dataMap, isSubCat) {
+      const entries = Object.entries(dataMap);
+      const total = entries.reduce((acc, [, v]) => acc + v, 0);
+      const barsEl = document.getElementById(barsContainerId);
+      if (!barsEl) return;
+      barsEl.innerHTML = entries.map(([label, mins], idx) => {
+        const pct = total > 0 ? Math.round((mins / total) * 100) : 0;
+        const color = COLORS[idx % COLORS.length];
+        return `
+          <div class="stat-row">
+            <div class="stat-header">
+              <span>${escapeHtml(label)}</span>
+              <span style="color:${color};">${formatMinsHM(mins)} (${pct}%)</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${color};"></div></div>
+          </div>
+        `;
+      }).join('');
+
+      const canvasEl = document.getElementById(canvasId);
+      if (!canvasEl || typeof Chart === 'undefined') return;
+      const nonZero = entries.filter(([, v]) => v > 0);
+      const chartLabels = nonZero.length ? nonZero.map(([k]) => k) : ['No Logged Data'];
+      const chartValues = nonZero.length ? nonZero.map(([, v]) => v) : [1];
+      const chartColors = nonZero.length ? nonZero.map((_, i) => COLORS[i % COLORS.length]) : ['#64748b'];
+
+      if (isSubCat && subCatChartInstance) subCatChartInstance.destroy();
+      if (!isSubCat && mainCatChartInstance) mainCatChartInstance.destroy();
+
+      const chart = new Chart(canvasEl.getContext('2d'), {
+        type: 'doughnut',
+        data: { labels: chartLabels, datasets: [{ data: chartValues, backgroundColor: chartColors, borderWidth: 0 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: db.settings.theme === 'light' ? '#334155' : '#cbd5e1', font: { size: 11 }, boxWidth: 12 } } },
+          cutout: '62%'
+        }
+      });
+      if (isSubCat) subCatChartInstance = chart;
+      else mainCatChartInstance = chart;
+    }
+
+    // =========================================================================
+    // 7. ASB FOCUS MODE CONTROLLER (OVERNIGHT LOCK, 2 PUZZLES + ACTIVE WAIT, ANTI-UNINSTALL)
+    // =========================================================================
+    function openFocusModeApp() {
+      document.getElementById('asbFocusModePage').classList.add('open');
+      renderFocusModeAll();
+    }
+
+    function closeFocusModeApp() {
+      document.getElementById('asbFocusModePage').classList.remove('open');
+      renderFocusShortcutBadge();
+    }
+
+    function switchFmTab(tabName) {
+      fmActiveTab = tabName;
+      document.querySelectorAll('.fm-tab-panel').forEach(p => { p.style.display = (p.id === `fmTab-${tabName}`) ? 'flex' : 'none'; });
+      document.querySelectorAll('.fm-tab-btn').forEach(b => { b.classList.toggle('active', b.dataset.fmTab === tabName); });
+      renderFocusModeAll();
+    }
+
+    function fmOpenModal(id) { const m = document.getElementById(id); if (m) m.classList.add('open'); }
+    function fmCloseModal(id) { const m = document.getElementById(id); if (m) m.classList.remove('open'); }
+
+    function fmPlayChime(type = 'success') {
+      if (!ensureFocusModeObj().soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = type === 'lock' ? [330, 440] : type === 'alert' ? [300, 240] : [523.25, 659.25, 783.99];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.11 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.26);
+        });
+      } catch (e) {}
+    }
+
+    // --- Multi-Puzzle (1 or 2) + Active On-Screen Wait (30s / 45s / 60s) ---
+    function fmGeneratePuzzle() {
+      const a = Math.floor(Math.random() * 11) + 7;
+      const b = Math.floor(Math.random() * 6) + 4;
+      const c = Math.floor(Math.random() * 25) + 11;
+      const add = Math.random() > 0.5;
+      return { text: `${a} × ${b} ${add ? '+' : '−'} ${c} = ?`, answer: add ? (a * b + c) : (a * b - c) };
+    }
+
+    function fmClearChallengeTimer() {
+      if (fmChallenge.waitInterval) { clearInterval(fmChallenge.waitInterval); fmChallenge.waitInterval = null; }
+      fmChallenge.inWaitPhase = false;
+    }
+
+    function fmOpenUnlockChallenge(title, onSuccess) {
+      fmClearChallengeTimer();
+      const fm = ensureFocusModeObj();
+      const pCount = Number(fm.puzzleCount) === 1 ? 1 : 2;
+      const waitSecs = [30, 45, 60].includes(Number(fm.waitSeconds)) ? Number(fm.waitSeconds) : 45;
+      const p = fmGeneratePuzzle();
+
+      fmChallenge = {
+        totalPuzzles: pCount,
+        currentPuzzleIndex: 1,
+        expectedAnswer: p.answer,
+        waitTotal: waitSecs,
+        waitRemaining: waitSecs,
+        waitInterval: null,
+        inWaitPhase: false,
+        onSuccess
+      };
+
+      document.getElementById('fmChallengeTitle').textContent = title || 'Anti-Impulse Unlock Challenge';
+      document.getElementById('fmChallengeSubtitle').textContent = `Solve ${pCount} ${pCount > 1 ? 'Puzzles' : 'Puzzle'} + wait ${waitSecs}s actively on screen`;
+      document.getElementById('fmPuzzleStepBadge').textContent = `Puzzle 1 of ${pCount}`;
+      document.getElementById('fmPuzzleQuestion').textContent = p.text;
+      document.getElementById('fmPuzzleInput').value = '';
+      document.getElementById('fmPuzzleError').style.display = 'none';
+      document.getElementById('fmChallengeStep1').style.display = 'flex';
+      document.getElementById('fmChallengeStep2').style.display = 'none';
+      fmOpenModal('fmModalChallenge');
+      setTimeout(() => document.getElementById('fmPuzzleInput').focus(), 80);
+    }
+
+    function fmVerifyPuzzle() {
+      const val = Number(document.getElementById('fmPuzzleInput').value);
+      if (val === fmChallenge.expectedAnswer) {
+        document.getElementById('fmPuzzleError').style.display = 'none';
+        if (fmChallenge.currentPuzzleIndex < fmChallenge.totalPuzzles) {
+          fmChallenge.currentPuzzleIndex += 1;
+          const nextP = fmGeneratePuzzle();
+          fmChallenge.expectedAnswer = nextP.answer;
+          document.getElementById('fmPuzzleStepBadge').textContent = `Puzzle ${fmChallenge.currentPuzzleIndex} of ${fmChallenge.totalPuzzles}`;
+          document.getElementById('fmPuzzleQuestion').textContent = nextP.text;
+          document.getElementById('fmPuzzleInput').value = '';
+          fmPlayChime('lock');
+          document.getElementById('fmPuzzleInput').focus();
+          return;
+        }
+
+        // Start Active On-Screen Wait Phase
+        document.getElementById('fmChallengeStep1').style.display = 'none';
+        document.getElementById('fmChallengeStep2').style.display = 'flex';
+        fmChallenge.inWaitPhase = true;
+        fmChallenge.waitRemaining = fmChallenge.waitTotal;
+
+        const clockEl = document.getElementById('fmWaitClock');
+        const btn = document.getElementById('fmBtnConfirmUnlock');
+        const ring = document.getElementById('fmWaitRingCircle');
+        const circ = 2 * Math.PI * 68;
+        ring.style.strokeDashoffset = '0';
+        clockEl.textContent = `${fmChallenge.waitRemaining}s`;
+        btn.disabled = true;
+        btn.textContent = `Wait ${fmChallenge.waitRemaining}s on Screen to Unlock...`;
+        document.getElementById('fmWaitGuidance').textContent = 'Timer runs only while this screen stays open in front of you. Take a breath — is breaking your focus rule worth it?';
+
+        fmChallenge.waitInterval = setInterval(() => {
+          if (document.hidden) return; // Enforces active on-screen waiting
+          fmChallenge.waitRemaining -= 1;
+          const pct = Math.max(0, fmChallenge.waitRemaining / fmChallenge.waitTotal);
+          ring.style.strokeDashoffset = (circ * (1 - pct)).toFixed(2);
+          if (fmChallenge.waitRemaining <= 0) {
+            fmClearChallengeTimer();
+            clockEl.textContent = '0s';
+            btn.disabled = false;
+            btn.textContent = 'Confirm Unlock Now';
+            fmPlayChime('lock');
+          } else {
+            clockEl.textContent = `${fmChallenge.waitRemaining}s`;
+            btn.textContent = `Wait ${fmChallenge.waitRemaining}s on Screen to Unlock...`;
+          }
+        }, 1000);
+      } else {
+        const p = fmGeneratePuzzle();
+        fmChallenge.expectedAnswer = p.answer;
+        document.getElementById('fmPuzzleQuestion').textContent = p.text;
+        document.getElementById('fmPuzzleInput').value = '';
+        document.getElementById('fmPuzzleError').style.display = 'block';
+        fmPlayChime('alert');
+      }
+    }
+
+    function fmCompleteChallenge() {
+      if (fmChallenge.waitRemaining > 0) return;
+      const cb = fmChallenge.onSuccess;
+      fmClearChallengeTimer();
+      fmCloseModal('fmModalChallenge');
+      if (typeof cb === 'function') cb();
+    }
+
+    function fmCancelChallenge() { fmClearChallengeTimer(); fmCloseModal('fmModalChallenge'); }
+
+    function fmAbortAndStayFocused() {
+      fmCancelChallenge();
+      const fm = ensureFocusModeObj();
+      fm.urgesResisted += 1;
+      fmPlayChime('success');
+      saveDB(true);
+      showAsbToast('Great discipline — stayed focused (+10m saved).', 'success');
+    }
+
+    // --- Protection Toggles ---
+    function fmRequestToggleStrictLock() {
+      const fm = ensureFocusModeObj();
+      if (!fm.strictLimitsLocked) {
+        document.getElementById('fmWarnChallengeSpec').textContent = `${fm.puzzleCount} ${fm.puzzleCount > 1 ? 'Puzzles' : 'Puzzle'} + ${fm.waitSeconds}s active on-screen wait`;
+        fmOpenModal('fmModalLockWarning');
+      } else {
+        fmOpenUnlockChallenge('Unlock Screen Time Limit Settings', () => {
+          fm.strictLimitsLocked = false;
+          saveDB(true);
+          showAsbToast('Strict Limit Lock disabled.', 'warn');
+        });
+      }
+    }
+
+    function fmConfirmActivateStrictLock() {
+      const fm = ensureFocusModeObj();
+      fm.strictLimitsLocked = true;
+      fm.autoBlock = true;
+      fmCloseModal('fmModalLockWarning');
+      fmPlayChime('lock');
+      saveDB(true);
+      showAsbToast('Strict Limit Lock activated.', 'success');
+    }
+
+    function fmRequestToggleAntiUninstall() {
+      const fm = ensureFocusModeObj();
+      if (!fm.antiUninstallEnabled) {
+        fmOpenModal('fmModalUninstallWarning');
+      } else {
+        fmOpenUnlockChallenge('Disable Anti-Uninstall Protection', () => {
+          fm.antiUninstallEnabled = false;
+          saveDB(true);
+          showAsbToast('Anti-Uninstall Protection disabled.', 'warn');
+        });
+      }
+    }
+
+    function fmConfirmActivateAntiUninstall() {
+      const fm = ensureFocusModeObj();
+      fm.antiUninstallEnabled = true;
+      fmCloseModal('fmModalUninstallWarning');
+      fmPlayChime('lock');
+      saveDB(true);
+      showAsbToast('Anti-Uninstall Protection enabled.', 'success');
+    }
+
+    function fmRequestToggleAutoBlock() {
+      const fm = ensureFocusModeObj();
+      if (fm.strictLimitsLocked && fm.autoBlock) {
+        fmOpenUnlockChallenge('Disable Auto-Block Shield', () => { fm.autoBlock = false; saveDB(true); });
+        return;
+      }
+      fm.autoBlock = !fm.autoBlock;
+      saveDB(true);
+    }
+
+    function fmRequestToggleOvernight() {
+      const fm = ensureFocusModeObj();
+      if (fm.strictLimitsLocked && fm.overnightLock.enabled) {
+        fmOpenUnlockChallenge('Disable Overnight Sleep Lock', () => {
+          fm.overnightLock.enabled = false;
+          saveDB(true);
+          showAsbToast('Overnight Sleep Lock disabled.', 'warn');
+        });
+        return;
+      }
+      fm.overnightLock.enabled = !fm.overnightLock.enabled;
+      saveDB(true);
+      showAsbToast(fm.overnightLock.enabled ? 'Overnight Sleep Lock enabled.' : 'Overnight Sleep Lock paused.');
+    }
+
+    function fmApplyOvernightPreset(start, end) {
+      const fm = ensureFocusModeObj();
+      const applyIt = () => {
+        fm.overnightLock.start = start;
+        fm.overnightLock.end = end;
+        fm.overnightLock.dailyResetHour = Number(end.split(':')[0]) || 6;
+        fm.overnightLock.enabled = true;
+        saveDB(true);
+        showAsbToast(`Overnight lock set to ${formatTime12h(start)} – ${formatTime12h(end)}.`, 'success');
+      };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Modify Overnight Sleep Window', applyIt);
+      else applyIt();
+    }
+
+    function fmSaveOvernightConfig() {
+      const fm = ensureFocusModeObj();
+      const newStart = document.getElementById('fmOvernightStartInput').value || '00:00';
+      const newEnd = document.getElementById('fmOvernightEndInput').value || '06:00';
+      const newReset = Number(document.getElementById('fmDailyResetHourSelect').value);
+      const applyIt = () => {
+        fm.overnightLock.start = newStart;
+        fm.overnightLock.end = newEnd;
+        fm.overnightLock.dailyResetHour = newReset;
+        saveDB(true);
+        showAsbToast('Overnight Sleep Lock settings saved.', 'success');
+      };
+      if (fm.strictLimitsLocked) {
+        renderFocusModeAll();
+        fmOpenUnlockChallenge('Modify Overnight Sleep Lock', applyIt);
+      } else {
+        applyIt();
+      }
+    }
+
+    function fmUpdateChallengeConfig() {
+      const fm = ensureFocusModeObj();
+      const newP = Number(document.getElementById('fmSettingPuzzleCount').value) || 2;
+      const newW = Number(document.getElementById('fmSettingWaitSeconds').value) || 45;
+      const isWeakening = (newP < fm.puzzleCount) || (newW < fm.waitSeconds);
+      const applyIt = () => {
+        fm.puzzleCount = newP;
+        fm.waitSeconds = newW;
+        saveDB(true);
+        showAsbToast(`Unlock challenge set to ${newP} ${newP > 1 ? 'Puzzles' : 'Puzzle'} + ${newW}s wait.`, 'success');
+      };
+      if (fm.strictLimitsLocked && isWeakening) {
+        renderFocusModeAll();
+        fmOpenUnlockChallenge('Lower Unlock Challenge Difficulty', applyIt);
+      } else {
+        applyIt();
+      }
+    }
+
+    // --- Shorts Counter ---
+    function fmAddShorts(delta) {
+      const fm = ensureFocusModeObj();
+      const wasUnder = fm.shortsWatched < fm.shortsLimit;
+      fm.shortsWatched += delta;
+      saveDB(true);
+      if ((wasUnder && fm.shortsWatched >= fm.shortsLimit) || (fm.shortsWatched >= fm.shortsLimit && fm.strictLimitsLocked)) {
+        fmBlockedTarget = { type: 'shorts', id: null };
+        document.getElementById('fmBlockedTitle').textContent = 'Shorts / Reels Limit Reached';
+        document.getElementById('fmBlockedDesc').textContent = `You have reached ${fm.shortsWatched} of ${fm.shortsLimit} short videos today. Complete the unlock challenge to extend this cap.`;
+        fmPlayChime('alert');
+        fmOpenModal('fmModalBlocked');
+      } else {
+        showAsbToast(`Shorts count: ${fm.shortsWatched} / ${fm.shortsLimit}`);
+      }
+    }
+
+    function fmResetShorts() {
+      const fm = ensureFocusModeObj();
+      const doIt = () => { fm.shortsWatched = 0; saveDB(true); showAsbToast('Shorts count reset to 0.', 'success'); };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Reset Shorts Counter', doIt);
+      else doIt();
+    }
+
+    function fmUpdateShortsLimit(val) {
+      const fm = ensureFocusModeObj();
+      const num = Math.max(1, parseInt(val) || 20);
+      if (fm.strictLimitsLocked && num > fm.shortsLimit) {
+        document.getElementById('fmSettingShortsLimit').value = fm.shortsLimit;
+        fmOpenUnlockChallenge('Increase Daily Shorts Cap', () => { fm.shortsLimit = num; saveDB(true); });
+        return;
+      }
+      fm.shortsLimit = num;
+      saveDB(true);
+    }
+
+    // --- Blocked Screen Actions ---
+    function fmTestShieldScreen() {
+      const fm = ensureFocusModeObj();
+      fmShowBlockedAppModal(fm.apps.find(a => a.usedMins >= a.limitMins) || fm.apps[0]);
+    }
+
+    function fmShowBlockedAppModal(app) {
+      fmBlockedTarget = { type: 'app', id: app ? app.id : null };
+      document.getElementById('fmBlockedTitle').textContent = app ? `${app.name} is Blocked` : 'App Blocked';
+      document.getElementById('fmBlockedDesc').textContent = app
+        ? `${app.name} has reached its ${app.limitMins}m daily limit. Unlocking requires solving the puzzle and waiting actively on screen.`
+        : 'Your screen time limit has been reached.';
+      fmPlayChime('alert');
+      fmOpenModal('fmModalBlocked');
+    }
+
+    function fmBlockedStayFocused() { fmCloseModal('fmModalBlocked'); fmLogResistedUrge(); }
+
+    function fmBlockedRequestOverride() {
+      fmCloseModal('fmModalBlocked');
+      const fm = ensureFocusModeObj();
+      if (fmBlockedTarget.type === 'shorts') {
+        fmOpenUnlockChallenge('Extend Daily Shorts Cap (+10)', () => {
+          fm.shortsLimit += 10; saveDB(true); showAsbToast('Shorts limit extended by +10.', 'warn');
+        });
+      } else {
+        const app = fm.apps.find(a => a.id === fmBlockedTarget.id);
+        fmOpenUnlockChallenge(app ? `Unlock ${app.name} (+15m)` : 'Emergency App Unlock', () => {
+          if (app) { app.limitMins += 15; saveDB(true); showAsbToast(`${app.name} extended by +15m.`, 'warn'); }
+        });
+      }
+    }
+
+    function fmLogResistedUrge() {
+      const fm = ensureFocusModeObj();
+      fm.urgesResisted += 1;
+      fmPlayChime('success');
+      saveDB(true);
+      showAsbToast('Urge resisted! +10m added to reclaimed time.', 'success');
+    }
+
+    // --- App Limits CRUD ---
+    function fmLogAppUsage(id, delta) {
+      const fm = ensureFocusModeObj();
+      const app = fm.apps.find(a => a.id === id);
+      if (!app) return;
+      const wasUnder = app.usedMins < app.limitMins;
+      app.usedMins += delta;
+      saveDB(true);
+      if ((wasUnder && app.usedMins >= app.limitMins && fm.autoBlock && app.strict) || (app.usedMins >= app.limitMins && fm.strictLimitsLocked)) {
+        fmShowBlockedAppModal(app);
+      } else {
+        showAsbToast(`Logged +${delta}m on ${app.name}.`);
+      }
+    }
+
+    function fmUpdateAppLimit(id, newMins) {
+      const fm = ensureFocusModeObj();
+      if (fm.strictLimitsLocked) return;
+      const app = fm.apps.find(a => a.id === id);
+      if (app) { app.limitMins = Math.max(5, Number(newMins) || 30); saveDB(true); }
+    }
+
+    function fmToggleAppStrict(id) {
+      const fm = ensureFocusModeObj();
+      const app = fm.apps.find(a => a.id === id);
+      if (!app) return;
+      if (fm.strictLimitsLocked && app.strict) {
+        fmOpenUnlockChallenge(`Disable Strict Block on ${app.name}`, () => { app.strict = false; saveDB(true); });
+        return;
+      }
+      app.strict = !app.strict;
+      saveDB(true);
+    }
+
+    function fmResetAppUsage(id) {
+      const fm = ensureFocusModeObj();
+      const app = fm.apps.find(a => a.id === id);
+      if (!app) return;
+      const doIt = () => { app.usedMins = 0; saveDB(true); };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge(`Reset ${app.name} Usage`, doIt);
+      else doIt();
+    }
+
+    function fmDeleteApp(id) {
+      const fm = ensureFocusModeObj();
+      const doIt = () => { fm.apps = fm.apps.filter(a => a.id !== id); saveDB(true); showAsbToast('App limit removed.'); };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Delete App Limit', doIt);
+      else doIt();
+    }
+
+    function fmSaveNewApp() {
+      const name = document.getElementById('fmNewAppName').value.trim();
+      const category = document.getElementById('fmNewAppCat').value;
+      const limitMins = Math.max(5, Number(document.getElementById('fmNewAppLimit').value) || 30);
+      if (!name) return showAsbToast('Please enter an app name.', 'warn');
+      const fm = ensureFocusModeObj();
+      fm.apps.push({ id: 'fm-' + Date.now(), name, category, usedMins: 0, limitMins, strict: true, sealInBox: true, color: COLORS[fm.apps.length % COLORS.length] });
+      document.getElementById('fmNewAppName').value = '';
+      fmCloseModal('fmModalAddApp');
+      saveDB(true);
+      showAsbToast(`Added ${name} (${limitMins}m cap).`, 'success');
+    }
+
+    function fmOpenEditGoal() {
+      const fm = ensureFocusModeObj();
+      const openFn = () => {
+        document.getElementById('fmEditGoalSlider').value = fm.dailyGoalMins;
+        document.getElementById('fmEditGoalValText').textContent = formatMinsHM(fm.dailyGoalMins);
+        fmOpenModal('fmModalEditGoal');
+      };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Edit Daily Screen Budget', openFn);
+      else openFn();
+    }
+
+    function fmSaveDailyGoal() {
+      ensureFocusModeObj().dailyGoalMins = Number(document.getElementById('fmEditGoalSlider').value) || 180;
+      fmCloseModal('fmModalEditGoal');
+      saveDB(true);
+      showAsbToast('Daily screen budget updated.', 'success');
+    }
+
+    // --- Focus Vault ---
+    function fmSelectVaultMins(mins, btnEl) {
+      if (fmVault.running) return;
+      fmVault.selectedMins = mins;
+      fmVault.totalSeconds = mins * 60;
+      fmVault.remainingSeconds = mins * 60;
+      document.querySelectorAll('#fmVaultSetupBox .date-pill').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderFocusVaultUI();
+    }
+
+    function fmStartVault() {
+      if (fmVault.running) return;
+      fmVault.label = document.getElementById('fmVaultGoalInput').value.trim() || 'ASB Banking Study';
+      fmVault.mode = document.getElementById('fmVaultModeSelect').value;
+      fmVault.totalSeconds = fmVault.selectedMins * 60;
+      fmVault.remainingSeconds = fmVault.totalSeconds;
+      fmVault.running = true;
+      fmVault.paused = false;
+      fmPlayChime('lock');
+      showAsbToast(`Focus Vault sealed for ${fmVault.selectedMins}m.`, 'success');
+
+      if (fmVault.intervalId) clearInterval(fmVault.intervalId);
+      fmVault.intervalId = setInterval(() => {
+        if (!fmVault.running || fmVault.paused) return;
+        fmVault.remainingSeconds -= 1;
+        if (fmVault.remainingSeconds <= 0) fmCompleteVault();
+        else { renderFocusVaultUI(); renderFocusShortcutBadge(); }
+      }, 1000);
+      renderFocusVaultUI();
+      renderFocusShortcutBadge();
+    }
+
+    function fmCompleteVault() {
+      clearInterval(fmVault.intervalId);
+      fmVault.intervalId = null;
+      fmVault.running = false;
+      fmVault.paused = false;
+      fmVault.remainingSeconds = fmVault.selectedMins * 60;
+      const fm = ensureFocusModeObj();
+      fm.focusHistory.unshift({ id: 'fmh-' + Date.now(), label: fmVault.label, mins: fmVault.selectedMins, mode: fmVault.mode, completedAt: 'Just now' });
+      fm.streakDays += 1;
+      fmPlayChime('success');
+      saveDB(true);
+      showAsbToast(`Focus Vault complete! +${fmVault.selectedMins}m focused.`, 'success');
+    }
+
+    function fmTogglePauseVault() {
+      if (!fmVault.running || fmVault.mode === 'strict') return;
+      fmVault.paused = !fmVault.paused;
+      renderFocusVaultUI();
+    }
+
+    function fmRequestStopVault() {
+      const stopNow = () => {
+        clearInterval(fmVault.intervalId);
+        fmVault.intervalId = null;
+        fmVault.running = false;
+        fmVault.paused = false;
+        fmVault.remainingSeconds = fmVault.selectedMins * 60;
+        renderFocusVaultUI();
+        renderFocusShortcutBadge();
+        showAsbToast('Focus Vault unlocked early.', 'warn');
+      };
+      if (fmVault.mode === 'strict') fmOpenUnlockChallenge('Unlock Focus Vault Early', stopNow);
+      else stopNow();
+    }
+
+    function fmToggleSealApp(id, checked) {
+      const app = ensureFocusModeObj().apps.find(a => a.id === id);
+      if (app) { app.sealInBox = checked; saveDB(true); }
+    }
+
+    // --- Schedules ---
+    function fmSaveNewSchedule() {
+      const name = document.getElementById('fmNewSchedName').value.trim();
+      const start = document.getElementById('fmNewSchedStart').value;
+      const end = document.getElementById('fmNewSchedEnd').value;
+      const scope = document.getElementById('fmNewSchedScope').value;
+      if (!name) return showAsbToast('Enter a schedule name.', 'warn');
+      ensureFocusModeObj().schedules.push({ id: 'fms-' + Date.now(), name, start, end, scope, days: ['Mon','Tue','Wed','Thu','Fri'], enabled: true });
+      document.getElementById('fmNewSchedName').value = '';
+      fmCloseModal('fmModalAddSchedule');
+      saveDB(true);
+      showAsbToast(`Schedule "${name}" created.`, 'success');
+    }
+
+    function fmToggleSchedule(id) {
+      const fm = ensureFocusModeObj();
+      const sch = fm.schedules.find(s => s.id === id);
+      if (!sch) return;
+      if (fm.strictLimitsLocked && sch.enabled) {
+        fmOpenUnlockChallenge(`Disable Schedule: ${sch.name}`, () => { sch.enabled = false; saveDB(true); });
+        return;
+      }
+      sch.enabled = !sch.enabled;
+      saveDB(true);
+    }
+
+    function fmDeleteSchedule(id) {
+      const fm = ensureFocusModeObj();
+      const doIt = () => { fm.schedules = fm.schedules.filter(s => s.id !== id); saveDB(true); };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Delete Schedule', doIt);
+      else doIt();
+    }
+
+    function fmToggleSound() { const fm = ensureFocusModeObj(); fm.soundEnabled = !fm.soundEnabled; saveDB(true); }
+
+    function fmResetTodayUsage() {
+      const fm = ensureFocusModeObj();
+      const doIt = () => {
+        fm.apps.forEach(a => { a.usedMins = 0; });
+        fm.shortsWatched = 0;
+        saveDB(true);
+        showAsbToast("Today's screen time and Shorts count reset.", 'success');
+      };
+      if (fm.strictLimitsLocked) fmOpenUnlockChallenge("Reset Today's Screen Time", doIt);
+      else doIt();
+    }
+
+    // --- Render Focus Mode UI ---
+    function renderFocusModeAll() {
+      const fm = ensureFocusModeObj();
+      const used = fmTotalScreenMins();
+      const goal = Math.max(1, fm.dailyGoalMins);
+      const pct = Math.min(1, used / goal);
+      const circ = 2 * Math.PI * 66;
+
+      document.getElementById('fmStrictBanner').classList.toggle('show', Boolean(fm.strictLimitsLocked));
+      document.getElementById('fmStrictBannerText').textContent = `Strict Screen Time Lock is ACTIVE — Unlocking requires ${fm.puzzleCount} ${fm.puzzleCount > 1 ? 'Puzzles' : 'Puzzle'} + ${fm.waitSeconds}s active on-screen wait.`;
+      document.getElementById('fmChallengeSummaryText').textContent = `Locked changes require ${fm.puzzleCount} ${fm.puzzleCount > 1 ? 'Puzzles' : 'Puzzle'} + ${fm.waitSeconds}s active on-screen countdown.`;
+      document.getElementById('fmGoalLockTag').style.display = fm.strictLimitsLocked ? 'inline' : 'none';
+
+      const ring = document.getElementById('fmDailyRing');
+      ring.style.strokeDashoffset = (circ * (1 - pct)).toFixed(2);
+      ring.setAttribute('stroke', used >= goal ? '#ef4444' : pct >= 0.8 ? '#f59e0b' : 'var(--accent)');
+
+      document.getElementById('fmTotalTimeText').textContent = formatMinsHM(used);
+      document.getElementById('fmGoalSubText').textContent = `of ${formatMinsHM(goal)}`;
+      const rem = goal - used;
+      document.getElementById('fmBudgetMsg').textContent = rem > 0
+        ? `${formatMinsHM(rem)} remaining in today's screen budget.`
+        : `Exceeded daily budget by ${formatMinsHM(Math.abs(rem))}.`;
+
+      const blockedCnt = fm.apps.filter(a => a.usedMins >= a.limitMins).length;
+      document.getElementById('fmBlockedCount').textContent = `${blockedCnt} / ${fm.apps.length}`;
+      document.getElementById('fmStreakCount').textContent = `${fm.streakDays} days`;
+      document.getElementById('fmUrgeCount').textContent = String(fm.urgesResisted);
+
+      document.getElementById('fmToggleStrictLock').className = `fm-switch ${fm.strictLimitsLocked ? 'on danger-on' : ''}`;
+      document.getElementById('fmToggleAutoBlock').className = `fm-switch ${fm.autoBlock ? 'on' : ''}`;
+      document.getElementById('fmToggleUninstallOverview').className = `fm-switch ${fm.antiUninstallEnabled ? 'on danger-on' : ''}`;
+      document.getElementById('fmToggleUninstallMain').className = `fm-switch ${fm.antiUninstallEnabled ? 'on danger-on' : ''}`;
+      document.getElementById('fmUninstallBadge').textContent = fm.antiUninstallEnabled ? 'Protected' : 'Off';
+      document.getElementById('fmUninstallBadge').className = fm.antiUninstallEnabled ? 'badge badge-danger' : 'badge badge-date';
+
+      document.getElementById('fmShieldStatusBadge').textContent = fm.strictLimitsLocked ? 'Strict Locked' : (fm.autoBlock ? 'Active' : 'Paused');
+      document.getElementById('fmLimitsLockBtn').textContent = fm.strictLimitsLocked ? '🔓 Unlock Limits' : '🔒 Lock All Limits';
+
+      // Overnight Lock UI
+      const ov = fm.overnightLock;
+      const isNightActive = fmIsOvernightLockNow();
+      document.getElementById('fmOvernightWindowText').textContent = `${formatTime12h(ov.start)} – ${formatTime12h(ov.end)}`;
+      document.getElementById('fmResetHourOverview').textContent = formatTime12h(`${String(ov.dailyResetHour).padStart(2, '0')}:00`);
+      document.getElementById('fmToggleOvernightOverview').className = `fm-switch ${ov.enabled ? 'on' : ''}`;
+      document.getElementById('fmToggleOvernightMain').className = `fm-switch ${ov.enabled ? 'on' : ''}`;
+      const ovBadge = document.getElementById('fmOvernightStatusBadge');
+      ovBadge.textContent = !ov.enabled ? 'Paused' : (isNightActive ? 'Locked Now' : 'Scheduled Tonight');
+      ovBadge.className = !ov.enabled ? 'badge badge-date' : (isNightActive ? 'badge badge-danger' : 'badge badge-sub');
+
+      document.getElementById('fmOvernightStartInput').value = ov.start || '00:00';
+      document.getElementById('fmOvernightEndInput').value = ov.end || '06:00';
+      document.getElementById('fmDailyResetHourSelect').value = String(ov.dailyResetHour ?? 6);
+
+      // Challenge Settings
+      document.getElementById('fmSettingPuzzleCount').value = String(fm.puzzleCount || 2);
+      document.getElementById('fmSettingWaitSeconds').value = String(fm.waitSeconds || 45);
+      document.getElementById('fmSettingShortsLimit').value = fm.shortsLimit;
+      document.getElementById('fmToggleSoundBtn').className = `fm-switch ${fm.soundEnabled ? 'on' : ''}`;
+
+      // Shorts Counter
+      const sPct = Math.min(100, Math.round((fm.shortsWatched / Math.max(1, fm.shortsLimit)) * 100));
+      document.getElementById('fmShortsCountBig').textContent = `${fm.shortsWatched} Shorts`;
+      document.getElementById('fmShortsStatusBadge').textContent = `${fm.shortsWatched} / ${fm.shortsLimit} Limit`;
+      document.getElementById('fmShortsEstTime').textContent = `~${Math.round(fm.shortsWatched * 0.85)} mins estimated scroll time`;
+      document.getElementById('fmShortsBarFill').style.width = `${sPct}%`;
+      document.getElementById('fmShortsCapLabel').textContent = String(fm.shortsLimit);
+
+      // Overview Apps Snapshot
+      document.getElementById('fmOverviewAppsList').innerHTML = fm.apps.slice(0, 4).map(a => {
+        const r = Math.min(100, Math.round((a.usedMins / Math.max(1, a.limitMins)) * 100));
+        const blk = a.usedMins >= a.limitMins;
+        return `
+          <div class="log-item" style="flex-direction:column; align-items:stretch; gap:6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:700;">${escapeHtml(a.name)} ${blk ? '<span class="badge badge-danger">BLOCKED</span>' : ''}</span>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:11px; font-weight:700; color:${blk ? '#f87171' : 'var(--muted)'};">${a.usedMins}m / ${a.limitMins}m</span>
+                <button type="button" class="btn btn-soft btn-xs" onclick="fmLogAppUsage('${a.id}', 10)">+10m</button>
+              </div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${r}%; background:${blk ? '#ef4444' : a.color};"></div></div>
+          </div>
+        `;
+      }).join('');
+
+      // Full Limits Grid
+      document.getElementById('fmLimitsGrid').innerHTML = fm.apps.map(a => {
+        const r = Math.min(100, Math.round((a.usedMins / Math.max(1, a.limitMins)) * 100));
+        const blk = a.usedMins >= a.limitMins;
+        return `
+          <div class="card" style="display:flex; flex-direction:column; gap:10px; ${blk ? 'border-color:rgba(239,68,68,0.5);' : ''}">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-weight:800; font-size:14px;">${escapeHtml(a.name)} ${blk ? '<span class="badge badge-danger">BLOCKED</span>' : ''}</div>
+                <div style="font-size:11px; color:var(--muted);">${escapeHtml(a.category)} · Used ${a.usedMins}m / Limit ${a.limitMins}m ${fm.strictLimitsLocked ? '🔒' : ''}</div>
+              </div>
+              <button type="button" class="del-btn" onclick="fmDeleteApp('${a.id}')">${fm.strictLimitsLocked ? '🔒' : '✕'}</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${r}%; background:${blk ? '#ef4444' : a.color};"></div></div>
+            <input type="range" class="fm-range" min="5" max="180" step="5" value="${a.limitMins}" ${fm.strictLimitsLocked ? 'disabled' : ''} oninput="fmUpdateAppLimit('${a.id}', this.value)" />
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div class="btn-group">
+                <button type="button" class="btn btn-soft btn-xs" onclick="fmLogAppUsage('${a.id}', 5)">+5m</button>
+                <button type="button" class="btn btn-soft btn-xs" onclick="fmLogAppUsage('${a.id}', 15)">+15m</button>
+                <button type="button" class="btn btn-soft btn-xs" onclick="fmResetAppUsage('${a.id}')">Reset</button>
+              </div>
+              <button type="button" class="btn btn-xs ${a.strict ? 'btn-primary' : 'btn-soft'}" onclick="fmToggleAppStrict('${a.id}')">${a.strict ? 'Strict: ON' : 'Strict: OFF'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Schedules Grid
+      document.getElementById('fmSchedulesGrid').innerHTML = fm.schedules.map(s => `
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <div style="font-weight:800; font-size:14px;">${escapeHtml(s.name)}</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">${formatTime12h(s.start)} – ${formatTime12h(s.end)} · ${escapeHtml(s.scope)}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="fm-switch ${s.enabled ? 'on' : ''}" onclick="fmToggleSchedule('${s.id}')"></button>
+            <button type="button" class="del-btn" onclick="fmDeleteSchedule('${s.id}')">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      renderFocusVaultUI();
+
+      // Insights KPIs
+      const focusMins = fm.focusHistory.reduce((s, h) => s + Number(h.mins || 0), 0);
+      const savedMins = focusMins + fm.urgesResisted * 10;
+      const detoxScore = Math.max(20, Math.min(100, Math.round(92 - (used / goal) * 20 - Math.max(0, (used - goal) * 0.35) + Math.min(15, fm.urgesResisted * 2 + fm.streakDays))));
+      const topApp = [...fm.apps].sort((a, b) => b.usedMins - a.usedMins)[0];
+      document.getElementById('fmInsightScore').textContent = `${detoxScore} / 100`;
+      document.getElementById('fmInsightShorts').textContent = `${fm.shortsWatched} / ${fm.shortsLimit}`;
+      document.getElementById('fmInsightSaved').textContent = formatMinsHM(savedMins);
+      document.getElementById('fmInsightTopApp').textContent = topApp ? topApp.name : 'None';
+
+      fmRenderWindowsSync();
+      if (fmActiveTab === 'insights') renderFocusCharts();
+    }
+
+    function renderFocusVaultUI() {
+      const fm = ensureFocusModeObj();
+      document.getElementById('fmVaultClock').textContent = formatClockMMSS(fmVault.remainingSeconds);
+      document.getElementById('fmVaultGoalLabel').textContent = fmVault.label;
+      const circ = 2 * Math.PI * 86;
+      const pct = fmVault.totalSeconds > 0 ? fmVault.remainingSeconds / fmVault.totalSeconds : 1;
+      document.getElementById('fmVaultRing').style.strokeDashoffset = (circ * (1 - pct)).toFixed(2);
+      document.getElementById('fmVaultPill').textContent = fmVault.running
+        ? (fmVault.paused ? 'Vault Paused' : (fmVault.mode === 'strict' ? 'Vault Sealed — Strict Lock' : 'Vault Active'))
+        : 'Vault Unlocked — Ready';
+
+      document.getElementById('fmVaultSetupBox').style.display = fmVault.running ? 'none' : 'flex';
+      document.getElementById('fmBtnStartVault').style.display = fmVault.running ? 'none' : 'inline-flex';
+      document.getElementById('fmBtnStopVault').style.display = fmVault.running ? 'inline-flex' : 'none';
+      document.getElementById('fmBtnPauseVault').style.display = (fmVault.running && fmVault.mode !== 'strict') ? 'inline-flex' : 'none';
+      document.getElementById('fmBtnPauseVault').textContent = fmVault.paused ? '▶ Resume' : '⏸ Pause';
+
+      document.getElementById('fmVaultAppChecklist').innerHTML = fm.apps.map(a => `
+        <label style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-elevated); padding:8px 10px; border-radius:9px; border:1px solid var(--border); cursor:pointer; margin:0;">
+          <span style="font-size:12px; font-weight:600; color:var(--text);">${escapeHtml(a.name)}</span>
+          <input type="checkbox" ${a.sealInBox ? 'checked' : ''} ${fmVault.running ? 'disabled' : ''} onchange="fmToggleSealApp('${a.id}', this.checked)" />
+        </label>
+      `).join('');
+
+      document.getElementById('fmVaultHistoryList').innerHTML = fm.focusHistory.map(h => `
+        <div class="log-item">
+          <div class="log-meta">
+            <strong>${escapeHtml(h.label)}</strong>
+            <span style="font-size:10px; color:var(--muted);">${escapeHtml(h.completedAt)} · ${h.mode === 'strict' ? 'Strict' : 'Gentle'}</span>
+          </div>
+          <span class="badge badge-sub">${h.mins}m</span>
+        </div>
+      `).join('');
+    }
+
+    function renderFocusCharts() {
+      if (typeof Chart === 'undefined') return;
+      const fm = ensureFocusModeObj();
+      const txtCol = (db.settings.theme === 'light') ? '#334155' : '#cbd5e1';
+
+      const compEl = document.getElementById('fmCompareChart');
+      if (compEl) {
+        if (fmCompareChartInst) fmCompareChartInst.destroy();
+        fmCompareChartInst = new Chart(compEl, {
+          type: 'bar',
+          data: {
+            labels: fm.apps.map(a => a.name),
+            datasets: [
+              { label: 'Used (m)', data: fm.apps.map(a => a.usedMins), backgroundColor: '#6366f1', borderRadius: 5 },
+              { label: 'Limit (m)', data: fm.apps.map(a => a.limitMins), backgroundColor: '#475569', borderRadius: 5 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: txtCol, font: { size: 11 } } } },
+            scales: { y: { beginAtZero: true, ticks: { color: txtCol } }, x: { ticks: { color: txtCol } } }
+          }
+        });
+      }
+
+      const catEl = document.getElementById('fmCategoryChart');
+      if (catEl) {
+        if (fmCategoryChartInst) fmCategoryChartInst.destroy();
+        const map = {};
+        fm.apps.forEach(a => { map[a.category] = (map[a.category] || 0) + Number(a.usedMins || 0); });
+        fmCategoryChartInst = new Chart(catEl, {
+          type: 'doughnut',
+          data: { labels: Object.keys(map), datasets: [{ data: Object.values(map), backgroundColor: COLORS, borderWidth: 0 }] },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'bottom', labels: { color: txtCol, font: { size: 11 } } } }
+          }
+        });
+      }
+    }
+
+    // --- MOBILE & WINDOWS CROSS-DEVICE SYNC ---
+    function fmRenderWindowsSync() {
+      const fm = ensureFocusModeObj();
+      const ws = fm.windowsSync || { enabled: false, blockedSites: [] };
+      const toggle = document.getElementById('fmToggleWindowsSync');
+      const badge = document.getElementById('fmWindowsSyncBadge');
+      const box = document.getElementById('fmWindowsConfigBox');
+      const list = document.getElementById('fmWindowsSitesList');
+      const acctTag = document.getElementById('fmWindowsAccountTag');
+
+      if (toggle) toggle.classList.toggle('on', Boolean(ws.enabled));
+      if (badge) {
+        badge.textContent = ws.enabled ? 'Mobile + Windows Linked' : 'Mobile Active · Windows Off';
+        badge.className = ws.enabled ? 'badge badge-sub' : 'badge';
+      }
+      if (box) box.style.display = ws.enabled ? 'flex' : 'none';
+      if (acctTag) acctTag.textContent = currentUser?.email ? ('Linked: ' + currentUser.email) : 'Sign in with Google to Sync';
+      if (list) {
+        const sites = Array.isArray(ws.blockedSites) ? ws.blockedSites : [];
+        list.innerHTML = sites.length
+          ? sites.map((site, idx) => `<span class="badge" style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px;">${escapeHtml(site)} <button type="button" onclick="fmRemoveWindowsBlockedSite(${idx})" style="background:none; border:none; color:inherit; cursor:pointer; font-weight:800;">✕</button></span>`).join('')
+          : '<span style="font-size:11px; color:var(--muted);">No websites added yet.</span>';
+      }
+    }
+
+    function fmToggleWindowsSyncLink() {
+      const fm = ensureFocusModeObj();
+      fm.windowsSync.enabled = !fm.windowsSync.enabled;
+      saveDB(true);
+      fmRenderWindowsSync();
+      showAsbToast(
+        fm.windowsSync.enabled
+          ? 'Windows laptop sync enabled in Firebase.'
+          : 'Switched back to Mobile-Only mode.',
+        'success'
+      );
+    }
+
+    function fmAddWindowsBlockedSite() {
+      const input = document.getElementById('fmWindowsSiteInput');
+      if (!input) return;
+      const raw = input.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+      if (!raw || !raw.includes('.')) {
+        showAsbToast('Enter a valid domain like youtube.com', 'warn');
+        return;
+      }
+      const fm = ensureFocusModeObj();
+      if (!Array.isArray(fm.windowsSync.blockedSites)) fm.windowsSync.blockedSites = [];
+      if (!fm.windowsSync.blockedSites.includes(raw)) {
+        fm.windowsSync.blockedSites.push(raw);
+        saveDB(true);
+        fmRenderWindowsSync();
+        showAsbToast(raw + ' added to Windows synced blocklist.', 'success');
+      }
+      input.value = '';
+    }
+
+    function fmRemoveWindowsBlockedSite(idx) {
+      const fm = ensureFocusModeObj();
+      if (!Array.isArray(fm.windowsSync.blockedSites)) return;
+      fm.windowsSync.blockedSites.splice(idx, 1);
+      saveDB(true);
+      fmRenderWindowsSync();
+    }
+
+    // Native Android / Windows Companion Bridge
+    window.ASBFocusBridge = {
+      getWindowsSyncConfig: () => ensureFocusModeObj().windowsSync,
+      pushWebUsageFromWindows: (domain, mins) => {
+        const fm = ensureFocusModeObj();
+        const key = String(domain || '').toLowerCase();
+        const app = fm.apps.find(a => key.includes(a.name.toLowerCase()));
+        if (app) { app.usedMins = Math.max(0, Number(app.usedMins || 0) + (Number(mins) || 0)); saveDB(true); return true; }
+        return false;
+      },
+      getBlockedApps: () => {
+        const fm = ensureFocusModeObj();
+        if (fmIsOvernightLockNow()) return fm.apps.map(a => a.name);
+        return fm.apps.filter(a => a.usedMins >= a.limitMins || (fmVault.running && a.sealInBox)).map(a => a.name);
+      },
+      isStrictLocked: () => {
+        const fm = ensureFocusModeObj();
+        return Boolean(fm.strictLimitsLocked || (fmVault.running && fmVault.mode === 'strict'));
+      },
+      isAntiUninstallEnabled: () => Boolean(ensureFocusModeObj().antiUninstallEnabled),
+      isOvernightLockActive: () => fmIsOvernightLockNow(),
+      getDailyResetHour: () => Number(ensureFocusModeObj().overnightLock.dailyResetHour ?? 6),
+      pushUsageFromAndroid: (appName, mins) => {
+        const fm = ensureFocusModeObj();
+        const app = fm.apps.find(a => a.name.toLowerCase() === String(appName).toLowerCase());
+        if (app) { app.usedMins = Math.max(0, Number(mins) || 0); saveDB(true); return true; }
+        return false;
+      }
+    };
+
+    // --- UTILITIES, DEMO DATA & BACKUP ---
+    function formatSecondsHMS(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatClockMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function formatMinsHM(mins) {
+      const mTotal = Math.max(0, Math.round(mins));
+      return `${Math.floor(mTotal / 60)}h ${mTotal % 60}m`;
+    }
+
+    function scrollToSection(id, btn) {
+      closeFocusModeApp();
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function loadSampleData() {
+      const today = new Date(activeDate + 'T00:00:00');
+      const d0 = getLocalISODate(today);
+      const d1 = getLocalISODate(new Date(today.getTime() + 86400000));
+      const d2 = getLocalISODate(new Date(today.getTime() - 2 * 86400000));
+      const ownerEmail = currentUser?.email || '';
+
+      const sampleDB = {
+        logs: [
+          { id: Date.now() - 100, updatedAt: Date.now(), date: d0, mainCategory: 'Video Class / Lecture', subCategory: 'Reasoning Ability & Puzzle', note: 'Mains Floor & Flat Puzzle Lecture #12', minutes: 110, isStudy: true, ownerEmail },
+          { id: Date.now() - 200, updatedAt: Date.now(), date: d0, mainCategory: 'Video Class / Lecture', subCategory: 'Quant & DI (Data Interpretation)', note: 'Arithmetic & Missing DI Lecture #09', minutes: 95, isStudy: true, ownerEmail },
+          { id: Date.now() - 300, updatedAt: Date.now(), date: d0, mainCategory: 'Self Study & Practice', subCategory: 'GS / Banking Awareness', note: 'RBI Circulars + Current Affairs Revision', minutes: 65, isStudy: true, ownerEmail },
+          { id: Date.now() - 400, updatedAt: Date.now(), date: d0, mainCategory: 'Sleep', subCategory: 'Sleep', note: 'Night Sleep', minutes: 430, isStudy: false, ownerEmail },
+          { id: Date.now() - 500, updatedAt: Date.now(), date: d0, mainCategory: 'Social Media', subCategory: 'Social Media', note: 'YouTube & Telegram', minutes: 40, isStudy: false, ownerEmail },
+          { id: Date.now() - 600, updatedAt: Date.now(), date: d2, mainCategory: 'Self Study & Practice', subCategory: 'Reasoning Ability & Puzzle', note: 'Linear Seating Arrangement 5 Sets', minutes: 140, isStudy: true, ownerEmail }
+        ],
+        todos: [
+          { id: Date.now() - 50, updatedAt: Date.now(), date: d0, mainCategory: 'Video Class / Lecture', subCategory: 'Reasoning Ability & Puzzle', note: 'Complete Syllogism + Coded Inequality Lecture', isStudy: true, done: false, ownerEmail },
+          { id: Date.now() - 60, updatedAt: Date.now(), date: d0, mainCategory: 'Self Study & Practice', subCategory: 'Quant & DI (Data Interpretation)', note: 'Solve 4 Mains Level Caselet DI Sets', isStudy: true, done: false, ownerEmail },
+          { id: Date.now() - 70, updatedAt: Date.now(), date: d1, mainCategory: 'Video Class / Lecture', subCategory: 'GS / Banking Awareness', note: 'Weekly Banking Awareness Live Class', isStudy: true, done: false, ownerEmail }
+        ]
+      };
+      db = smartMergeDatabases(db, sampleDB);
+      saveDB(true);
+      toggleDrawer(false);
+      showAsbToast('Sample study data loaded.', 'success');
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `asb-study-tracker-backup-${activeDate}.json`;
+      a.click();
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported.logs || imported.todos || imported.focusMode) {
+            db = smartMergeDatabases(db, imported);
+            populateSubcatDropdowns();
+            saveDB(true);
+            showAsbToast('Backup imported and merged successfully.', 'success');
+          }
+        } catch (err) { showAsbToast('Invalid backup JSON file.', 'warn'); }
+      };
+      reader.readAsText(file);
+    }
+
+    // --- 1-TAP ANDROID APK PERMISSION HELPER ---
+    function fmOpenAndroidPermission(type) {
+      const nativeBridge = window.ASBAndroidNative;
+      if (!nativeBridge) {
+        showAsbToast('Install the Android APK on your phone to grant native system permissions.', 'info');
+        return;
+      }
+      if (type === 'usage' && nativeBridge.openUsageAccessSettings) nativeBridge.openUsageAccessSettings();
+      else if (type === 'accessibility' && nativeBridge.openAccessibilitySettings) nativeBridge.openAccessibilitySettings();
+      else if (type === 'overlay' && nativeBridge.openOverlaySettings) nativeBridge.openOverlaySettings();
+      else if (type === 'admin' && nativeBridge.requestDeviceAdmin) nativeBridge.requestDeviceAdmin();
+    }
+
+    // --- CLEAN BAR SCROLL & IDLE TUCK (ULTRA-SLIM TOP STRIP ALWAYS VISIBLE; ZERO SCREEN BLACKOUT) ---
+    function initScrollDirectionBars() {
+      let lastScrollY = window.scrollY || 0;
+      let barIdleTimer = null;
+      let pointerOnBars = false;
+      const subHeader = document.getElementById('asbSubHeader');
+      const bottomNav = document.querySelector('.bottom-nav');
+
+      function isOverlayActive() {
+        if (pointerOnBars) return true;
+        const drawer = document.getElementById('drawerOverlay');
+        if (drawer && drawer.classList.contains('open')) return true;
+        const fmPage = document.getElementById('asbFocusModePage');
+        if (fmPage && fmPage.classList.contains('open')) return true;
+        if (document.querySelector('.fm-modal-backdrop.open')) return true;
+        const activeEl = document.activeElement;
+        if (activeEl && ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl.tagName)) return true;
+        return false;
+      }
+
+      function tuckSecondaryBars() {
+        if (isOverlayActive()) {
+          resetIdleTuck();
+          return;
+        }
+        if (subHeader) subHeader.classList.add('bar-collapsed');
+        if (bottomNav) bottomNav.classList.add('bar-hidden');
+      }
+
+      function resetIdleTuck() {
+        if (barIdleTimer) clearTimeout(barIdleTimer);
+        barIdleTimer = setTimeout(tuckSecondaryBars, 3000);
+      }
+
+      [subHeader, bottomNav].forEach((el) => {
+        if (!el) return;
+        el.addEventListener('pointerenter', () => { pointerOnBars = true; if (barIdleTimer) clearTimeout(barIdleTimer); });
+        el.addEventListener('pointerleave', () => { pointerOnBars = false; resetIdleTuck(); });
+      });
+
+      window.addEventListener('scroll', () => {
+        const currentY = window.scrollY || 0;
+        const delta = currentY - lastScrollY;
+
+        if (currentY <= 18) {
+          // At top: show top control bar, tuck bottom bar on idle
+          if (subHeader) subHeader.classList.remove('bar-collapsed');
+          if (bottomNav) bottomNav.classList.remove('bar-hidden');
+        } else if (delta > 6) {
+          // Scrolling DOWN (swiping bottom -> top): show BOTTOM nav bar, tuck TOP control bar
+          if (subHeader) subHeader.classList.add('bar-collapsed');
+          if (bottomNav) bottomNav.classList.remove('bar-hidden');
+        } else if (delta < -6) {
+          // Scrolling UP (swiping top -> bottom): show TOP control bar, tuck BOTTOM nav bar
+          if (subHeader) subHeader.classList.remove('bar-collapsed');
+          if (bottomNav) bottomNav.classList.add('bar-hidden');
+        }
+
+        lastScrollY = currentY;
+        resetIdleTuck();
+      }, { passive: true });
+
+      // Tap near top or bottom edge to reveal that bar immediately
+      window.addEventListener('pointerdown', (e) => {
+        if (e.clientY <= 56 && subHeader) {
+          subHeader.classList.remove('bar-collapsed');
+          resetIdleTuck();
+        } else if (e.clientY >= window.innerHeight - 64 && bottomNav) {
+          bottomNav.classList.remove('bar-hidden');
+          resetIdleTuck();
+        }
+      }, { passive: true });
+
+      resetIdleTuck();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initScrollDirectionBars);
+    } else {
+      initScrollDirectionBars();
+    }
+  </script>
+</body>
+</html>
