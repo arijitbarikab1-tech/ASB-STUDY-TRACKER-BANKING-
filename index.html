@@ -1235,6 +1235,31 @@
     }
     .fm-toast.success { background: var(--success); color: #ffffff; border-color: transparent; }
     .fm-toast.warn { background: var(--danger); color: #ffffff; border-color: transparent; }
+
+    /* --- 28-DAY CONSISTENCY HEATMAP --- */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .heatmap-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .heatmap-cell.lvl-1 { background: rgba(99, 102, 241, 0.22); color: var(--text); }
+    .heatmap-cell.lvl-2 { background: rgba(99, 102, 241, 0.45); color: #ffffff; }
+    .heatmap-cell.lvl-3 { background: rgba(16, 185, 129, 0.65); color: #ffffff; }
+    .heatmap-cell.lvl-4 { background: #10b981; color: #ffffff; border-color: rgba(255, 255, 255, 0.22); }
   </style>
 </head>
 <body>
@@ -1420,6 +1445,18 @@
             <strong id="drawerScreenTimeVal" style="color:var(--accent-text);">2h 25m</strong>
           </div>
           <button class="btn btn-soft" onclick="toggleDrawer(false); openFocusModeApp();">🔒 Open Focus Mode</button>
+        </div>
+
+        <div class="drawer-section">
+          <span class="drawer-label">Exam Prep Tools</span>
+          <button class="btn btn-soft" style="justify-content:space-between;" onclick="toggleDrawer(false); openMockTestApp();">
+            <span>📝 Mock Test &amp; Accuracy Log</span>
+            <span class="badge" id="drawerMockCountBadge">0</span>
+          </button>
+          <button class="btn btn-soft" style="justify-content:space-between;" onclick="toggleDrawer(false); openRevisionApp();">
+            <span>🧠 Spaced Revision (1-3-7-15)</span>
+            <span class="badge badge-date" id="drawerRevDueBadge">0 Due</span>
+          </button>
         </div>
 
         <div class="drawer-section">
@@ -1709,6 +1746,55 @@
         </div>
       </div>
 
+      <!-- BOTTOM SECTION: STUDY VS. DISTRACTION SCORE & 28-DAY CONSISTENCY HEATMAP -->
+      <div id="efficiencyHeatmapSection" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="section-divider">
+          <h2 style="font-size: 16px; font-weight: 800; letter-spacing:-0.015em;">⚡ Study vs. Distraction &amp; Consistency</h2>
+          <span class="badge badge-sub" id="effScoreBadge">Efficiency: 0%</span>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div class="card-title" style="margin-bottom:0;">
+              <span>Daily Focus Efficiency</span>
+              <span class="badge" id="effVerdictBadge">Balanced</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+              <div class="mini-stat-card" style="padding:12px 8px;">
+                <div style="font-size:11px; color:var(--muted);">Study Today</div>
+                <div class="mini-stat-val" id="effStudyVal" style="color:var(--success); font-size:16px;">0h 0m</div>
+              </div>
+              <div class="mini-stat-card" style="padding:12px 8px;">
+                <div style="font-size:11px; color:var(--muted);">Screen Time</div>
+                <div class="mini-stat-val" id="effScreenVal" style="color:var(--warning); font-size:16px;">2h 25m</div>
+              </div>
+              <div class="mini-stat-card" style="padding:12px 8px;">
+                <div style="font-size:11px; color:var(--muted);">Shorts</div>
+                <div class="mini-stat-val" id="effShortsVal" style="color:var(--danger); font-size:16px;">12</div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:5px;">
+                <span>Study vs. Screen Ratio</span>
+                <span id="effRatioLabel" style="color:var(--accent-text);">0% Study</span>
+              </div>
+              <div class="progress-track" style="height:9px;">
+                <div id="effRatioBar" class="progress-fill" style="width:0%; background:var(--success);"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:4px;">
+              <span>Last 28 Days Study Consistency</span>
+              <span class="badge" id="heatmapActiveDaysBadge">0 / 28 Active</span>
+            </div>
+            <div style="font-size:11px; color:var(--muted);">Brighter squares represent higher daily study hours.</div>
+            <div class="heatmap-grid" id="studyHeatmapGrid"></div>
+          </div>
+        </div>
+      </div>
+
     </div>
 
     <nav class="bottom-nav">
@@ -1891,6 +1977,32 @@
                 <span>Daily Cap: <strong id="fmShortsCapLabel" style="color:var(--text);">20</strong></span>
                 <button type="button" class="btn btn-soft btn-xs" onclick="fmResetShorts()">Reset Count</button>
               </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; background:var(--card-solid); padding:8px 10px; border-radius:12px; font-size:11px;">
+                <span style="font-weight:600;">Transparent Shorts/Reels Watermark Counter (YouTube/Reels Overlay)</span>
+                <button type="button" id="fmToggleShortsHud" class="fm-switch on" onclick="fmToggleShortsOverlayHud()" aria-label="Transparent Shorts Counter"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHEAT-PROOF RELAX MODE (MAX ONCE PER 36 HOURS) -->
+        <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>🌿 Relax Mode (1 Use per 36 Hours)</span>
+            <span id="fmRelaxStatusBadge" class="badge badge-sub">Ready</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:var(--bg-elevated); padding:13px 15px; border-radius:18px;">
+            <div style="flex:1; min-width:210px;">
+              <div style="font-size:13px; font-weight:700;" id="fmRelaxMainText">Take one guilt-free break without disabling strict locks.</div>
+              <div style="font-size:11px; color:var(--muted); margin-top:3px;" id="fmRelaxSubText">Server-synced 36h cooldown. Blocked during Overnight Sleep Lock. Auto-relocks at 00:00.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <select id="fmRelaxDurationSelect" style="width:auto; padding:8px 12px; font-size:12px;" onchange="fmUpdateRelaxDuration(this.value)">
+                <option value="20">20 mins</option>
+                <option value="30" selected>30 mins</option>
+                <option value="45">45 mins</option>
+              </select>
+              <button type="button" id="fmBtnActivateRelax" class="btn btn-success" onclick="fmActivateRelaxMode()">Start Relax Mode</button>
             </div>
           </div>
         </div>
@@ -1956,6 +2068,10 @@
                     <option value="gentle">Gentle Mode (Allow Pause)</option>
                   </select>
                 </div>
+              </div>
+              <div style="text-align:left;">
+                <label>Auto-Log to Banking Section on Completion</label>
+                <select id="fmVaultSubcatSelect" class="subcat-dropdown"></select>
               </div>
             </div>
 
@@ -2382,6 +2498,112 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- MOCK TEST SCORE & ACCURACY WORKSPACE (SIDE SHORTCUT FROM DRAWER)      -->
+  <!-- ===================================================================== -->
+  <div id="asbMockTestPage" class="fm-overlay-page">
+    <div class="fm-header">
+      <div class="fm-header-left">
+        <button type="button" class="btn btn-soft btn-xs" onclick="closeMockTestApp()">← Study Tracker</button>
+        <div>
+          <div style="font-size:15px; font-weight:800;">Mock Test &amp; Accuracy Log</div>
+          <div style="font-size:11px; color:var(--muted);">Track Prelims &amp; Mains scores, sectional accuracy &amp; weak topics</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fm-body">
+      <div class="fm-grid-equal">
+        <div class="card">
+          <div class="card-title"><span>Log New Mock Test</span></div>
+          <div class="form-group">
+            <label>Exam / Mock Name</label>
+            <input type="text" id="mockNameInput" placeholder="e.g. IBPS PO Prelims Mock #14" />
+          </div>
+          <div class="fm-grid-equal" style="gap:10px; margin-bottom:12px;">
+            <div>
+              <label>Score Obtained</label>
+              <input type="number" id="mockScoreInput" step="0.25" placeholder="e.g. 68.5" />
+            </div>
+            <div>
+              <label>Max Marks</label>
+              <input type="number" id="mockMaxInput" value="100" />
+            </div>
+            <div>
+              <label>Overall Accuracy (%)</label>
+              <input type="number" id="mockAccInput" min="0" max="100" placeholder="e.g. 88" />
+            </div>
+            <div>
+              <label>Percentile (%)</label>
+              <input type="number" id="mockPctInput" min="0" max="100" step="0.1" placeholder="e.g. 94.2" />
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px;">
+            <div><label>Quant %</label><input type="number" id="mockAccQuant" min="0" max="100" placeholder="85" /></div>
+            <div><label>Reas %</label><input type="number" id="mockAccReas" min="0" max="100" placeholder="92" /></div>
+            <div><label>Eng %</label><input type="number" id="mockAccEng" min="0" max="100" placeholder="80" /></div>
+            <div><label>GA %</label><input type="number" id="mockAccGA" min="0" max="100" placeholder="75" /></div>
+          </div>
+          <div class="form-group">
+            <label>Top Weak Topics to Fix</label>
+            <input type="text" id="mockWeakInput" placeholder="e.g. Variable Puzzle, Boat & Stream DI" />
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%;" onclick="addMockTestEntry()">+ Save Mock Test</button>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>Score &amp; Accuracy Trend</span>
+            <span class="badge badge-sub" id="mockAvgBadge">Avg: --</span>
+          </div>
+          <div class="chart-box" style="height:220px;"><canvas id="mockTrendChart"></canvas></div>
+          <div class="list-scroll" id="mockTestList" style="max-height:240px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SPACED REVISION REMINDERS (1-3-7-15 DAY RULE + OFFLINE NOTIFICATIONS) -->
+  <!-- ===================================================================== -->
+  <div id="asbRevisionPage" class="fm-overlay-page">
+    <div class="fm-header">
+      <div class="fm-header-left">
+        <button type="button" class="btn btn-soft btn-xs" onclick="closeRevisionApp()">← Study Tracker</button>
+        <div>
+          <div style="font-size:15px; font-weight:800;">Spaced Revision Reminders</div>
+          <div style="font-size:11px; color:var(--muted);">Automatic 1 · 3 · 7 · 15 day schedule with offline notifications</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-xs" id="btnEnableRevNotify" onclick="requestRevisionNotificationPermission()">🔔 Enable Notifications</button>
+    </div>
+
+    <div class="fm-body">
+      <div class="fm-grid-equal">
+        <div class="card">
+          <div class="card-title"><span>Add Topic to Revision Queue</span></div>
+          <div class="form-group">
+            <label>Banking Section</label>
+            <select id="revSubcatSelect" class="subcat-dropdown"></select>
+          </div>
+          <div class="form-group">
+            <label>Topic / Concept Learned Today</label>
+            <input type="text" id="revTopicInput" placeholder="e.g. RBI MPC Rates, Syllogism Only-a-Few Rules" onkeypress="if(event.key==='Enter') addRevisionTopic()" />
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%;" onclick="addRevisionTopic()">+ Schedule 1-3-7-15 Day Revisions</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Due &amp; Upcoming Revisions</span>
+            <span class="badge badge-date" id="revDueCountBadge">0 Due Today</span>
+          </div>
+          <div class="list-scroll" id="revisionList" style="max-height:360px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="asbToastContainer" class="fm-toast-container"></div>
 
@@ -2416,6 +2638,9 @@
         auth = firebase.auth();
         rtdb = firebase.database();
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+        rtdb.ref('.info/serverTimeOffset').on('value', (snap) => {
+          window.__asbServerOffsetMs = Number(snap.val() || 0);
+        });
         auth.getRedirectResult().catch((err) => {
           if (err && err.code) setTimeout(() => showGateAlert(cleanFirebaseError(err)), 200);
         });
@@ -2455,6 +2680,8 @@
         urgesResisted: 4,
         shortsWatched: 12,
         shortsLimit: 20,
+        shortsHudEnabled: true,
+        relaxMode: { lastUsedAt: 0, activeUntil: 0, durationMins: 30 },
         apps: [
           { id: 'fm-1', name: 'Instagram', category: 'Social', usedMins: 45, limitMins: 45, strict: true, sealInBox: true, color: '#ec4899' },
           { id: 'fm-2', name: 'YouTube', category: 'Video', usedMins: 50, limitMins: 60, strict: true, sealInBox: true, color: '#ef4444' },
@@ -2480,6 +2707,8 @@
         logs: [],
         todos: [],
         customSubcats: [],
+        mockTests: [],
+        revisions: [],
         deletedIds: [],
         settings: { theme: 'dark', accent: 'indigo', dailyGoalHours: 8 },
         focusMode: createDefaultFocusMode(),
@@ -2570,6 +2799,7 @@
         ...def,
         ...db.focusMode,
         overnightLock: { ...def.overnightLock, ...(db.focusMode.overnightLock || {}) },
+        relaxMode: { ...def.relaxMode, ...(db.focusMode.relaxMode || {}) },
         windowsSync: {
           enabled: false,
           blockedSites: ['youtube.com', 'instagram.com', 'reddit.com'],
@@ -2834,7 +3064,21 @@
         }
       });
 
-      const subcatSet = new Set([...(baseDB.customSubcats || []), ...(incomingDB.customSubcats || [])]);
+      const mergeById = (arrA, arrB) => {
+        const map = new Map();
+        (arrA || []).forEach(x => { if (x && x.id && !delSet.has(x.id)) map.set(x.id, x); });
+        (arrB || []).forEach(x => {
+          if (x && x.id && !delSet.has(x.id)) {
+            const ex = map.get(x.id);
+            if (!ex || (x.updatedAt || 0) >= (ex.updatedAt || 0)) map.set(x.id, x);
+          }
+        });
+        return Array.from(map.values()).sort((a, b) => b.id - a.id);
+      };
+      const mergedMocks = mergeById(baseDB.mockTests, incomingDB.mockTests);
+      const mergedRevs = mergeById(baseDB.revisions, incomingDB.revisions);
+
+            const subcatSet = new Set([...(baseDB.customSubcats || []), ...(incomingDB.customSubcats || [])]);
       const useIncoming = (incomingDB.updatedAt || 0) >= (baseDB.updatedAt || 0);
       const mergedSettings = useIncoming
         ? { ...(baseDB.settings || {}), ...(incomingDB.settings || {}) }
@@ -2850,6 +3094,8 @@
         logs: Array.from(logMap.values()).sort((a, b) => b.id - a.id),
         todos: Array.from(todoMap.values()).sort((a, b) => b.id - a.id),
         customSubcats: Array.from(subcatSet),
+        mockTests: mergedMocks,
+        revisions: mergedRevs,
         deletedIds: Array.from(delSet),
         settings: mergedSettings,
         focusMode: mergedFM,
@@ -2921,6 +3167,8 @@
           logs: db.logs || [],
           todos: db.todos || [],
           customSubcats: db.customSubcats || [],
+          mockTests: db.mockTests || [],
+          revisions: db.revisions || [],
           deletedIds: db.deletedIds || [],
           settings: db.settings || { theme: 'dark', accent: 'indigo', dailyGoalHours: 8 },
           focusMode: ensureFocusModeObj(),
@@ -3267,6 +3515,9 @@
       renderTodos();
       renderAnalytics();
       renderDrawerStats();
+      renderEfficiencyAndHeatmap();
+      renderFloatingShortsHud();
+      updateExamToolBadges();
       if (document.getElementById('asbFocusModePage').classList.contains('open')) renderFocusModeAll();
     }
 
@@ -3996,9 +4247,22 @@
       const fm = ensureFocusModeObj();
       fm.focusHistory.unshift({ id: 'fmh-' + Date.now(), label: fmVault.label, mins: fmVault.selectedMins, mode: fmVault.mode, completedAt: 'Just now' });
       fm.streakDays += 1;
+      // Auto-sync completed Focus Vault session directly into Study Tracker logs
+      const vaultSubcat = document.getElementById('fmVaultSubcatSelect')?.value || DEFAULT_SUBCATS[0];
+      db.logs.unshift({
+        id: Date.now(),
+        updatedAt: Date.now(),
+        date: getLocalISODate(new Date()),
+        mainCategory: 'Self Study & Practice',
+        subCategory: vaultSubcat,
+        note: `Focus Vault: ${fmVault.label}`,
+        minutes: fmVault.selectedMins,
+        isStudy: true,
+        ownerEmail: currentUser?.email || ''
+      });
       fmPlayChime('success');
       saveDB(true);
-      showAsbToast(`Focus Vault complete! +${fmVault.selectedMins}m focused.`, 'success');
+      showAsbToast(`Focus Vault complete! Auto-logged ${fmVault.selectedMins}m to ${vaultSubcat}.`, 'success');
     }
 
     function fmTogglePauseVault() {
@@ -4213,6 +4477,7 @@
       document.getElementById('fmInsightSaved').textContent = formatMinsHM(savedMins);
       document.getElementById('fmInsightTopApp').textContent = topApp ? topApp.name : 'None';
 
+      fmRenderRelaxMode();
       fmRenderWindowsSync();
       if (fmActiveTab === 'insights') renderFocusCharts();
     }
@@ -4374,6 +4639,7 @@
       getBlockedApps: () => {
         const fm = ensureFocusModeObj();
         if (fmIsOvernightLockNow()) return fm.apps.map(a => a.name);
+        if (fmIsRelaxActiveNow()) return [];
         return fm.apps.filter(a => a.usedMins >= a.limitMins || (fmVault.running && a.sealInBox)).map(a => a.name);
       },
       isStrictLocked: () => {
@@ -4382,6 +4648,15 @@
       },
       isAntiUninstallEnabled: () => Boolean(ensureFocusModeObj().antiUninstallEnabled),
       isOvernightLockActive: () => fmIsOvernightLockNow(),
+      isRelaxModeActive: () => fmIsRelaxActiveNow(),
+      isShortsHudEnabled: () => Boolean(ensureFocusModeObj().shortsHudEnabled),
+      getShortsLimit: () => Number(ensureFocusModeObj().shortsLimit || 30),
+      pushShortsFromAndroid: (count) => {
+        const fm = ensureFocusModeObj();
+        fm.shortsWatched = Math.max(fm.shortsWatched || 0, Number(count) || 0);
+        saveDB(true);
+        return true;
+      },
       getDailyResetHour: () => Number(ensureFocusModeObj().overnightLock.dailyResetHour ?? 6),
       pushUsageFromAndroid: (appName, mins) => {
         const fm = ensureFocusModeObj();
@@ -4564,6 +4839,389 @@
     } else {
       initScrollDirectionBars();
     }
+
+    // =========================================================================
+    // 6. CHEAT-PROOF RELAX MODE (1 USE / 36H), FLOATING SHORTS HUD,
+    //    MOCK TESTS, SPACED REVISIONS (1-3-7-15) & EFFICIENCY HEATMAP
+    // =========================================================================
+    let mockTrendChartInst = null;
+
+    function getTrustedNowMs() {
+      return Date.now() + (window.__asbServerOffsetMs || 0);
+    }
+
+    function fmIsRelaxActiveNow() {
+      const rm = ensureFocusModeObj().relaxMode;
+      if (!rm || !rm.activeUntil) return false;
+      if (fmIsOvernightLockNow()) return false; // Never allowed during overnight lock
+      return getTrustedNowMs() < Number(rm.activeUntil);
+    }
+
+    function fmUpdateRelaxDuration(val) {
+      const fm = ensureFocusModeObj();
+      fm.relaxMode.durationMins = [20, 30, 45].includes(Number(val)) ? Number(val) : 30;
+      saveDB(true);
+    }
+
+    function fmActivateRelaxMode() {
+      const fm = ensureFocusModeObj();
+      if (fmIsOvernightLockNow()) {
+        return showAsbToast('Relax Mode is disabled during Overnight Sleep Lock.', 'warn');
+      }
+      const now = getTrustedNowMs();
+      const cooldownMs = 36 * 60 * 60 * 1000;
+      if (fm.relaxMode.lastUsedAt && (now - Number(fm.relaxMode.lastUsedAt)) < cooldownMs) {
+        return showAsbToast('Relax Mode is on 36-hour cooldown.', 'warn');
+      }
+      const durMins = Number(fm.relaxMode.durationMins) || 30;
+      fm.relaxMode.lastUsedAt = now;
+      fm.relaxMode.activeUntil = now + durMins * 60 * 1000;
+      fmPlayChime('success');
+      saveDB(true);
+      fmRenderRelaxMode();
+      showAsbToast(`Relax Mode active for ${durMins}m. Strict blocks will auto-resume at 00:00.`, 'success');
+    }
+
+    function fmRenderRelaxMode() {
+      const fm = ensureFocusModeObj();
+      const rm = fm.relaxMode || { lastUsedAt: 0, activeUntil: 0, durationMins: 30 };
+      const now = getTrustedNowMs();
+      const cooldownMs = 36 * 60 * 60 * 1000;
+      const badge = document.getElementById('fmRelaxStatusBadge');
+      const mainTxt = document.getElementById('fmRelaxMainText');
+      const subTxt = document.getElementById('fmRelaxSubText');
+      const btn = document.getElementById('fmBtnActivateRelax');
+      const sel = document.getElementById('fmRelaxDurationSelect');
+      if (sel) sel.value = String(rm.durationMins || 30);
+      if (!badge || !btn) return;
+
+      if (fmIsOvernightLockNow()) {
+        badge.textContent = 'Blocked Overnight';
+        badge.className = 'badge badge-danger';
+        mainTxt.textContent = 'Relax Mode is locked during Overnight Sleep hours.';
+        subTxt.textContent = 'Available again after your morning unlock hour.';
+        btn.disabled = true;
+        btn.textContent = 'Locked Tonight';
+        return;
+      }
+
+      if (fmIsRelaxActiveNow()) {
+        const remSecs = Math.max(0, Math.floor((Number(rm.activeUntil) - now) / 1000));
+        badge.textContent = `Active · ${formatClockMMSS(remSecs)}`;
+        badge.className = 'badge badge-sub';
+        mainTxt.textContent = 'Relax Mode is active — strict blocks paused temporarily.';
+        subTxt.textContent = 'All app limits will automatically lock back at 00:00 (no extensions).';
+        btn.disabled = true;
+        btn.textContent = `Active (${formatClockMMSS(remSecs)})`;
+        return;
+      }
+
+      const elapsed = rm.lastUsedAt ? (now - Number(rm.lastUsedAt)) : cooldownMs;
+      if (elapsed < cooldownMs) {
+        const remMins = Math.ceil((cooldownMs - elapsed) / 60000);
+        const h = Math.floor(remMins / 60);
+        const m = remMins % 60;
+        badge.textContent = `Cooldown: ${h}h ${m}m`;
+        badge.className = 'badge badge-date';
+        mainTxt.textContent = `Next Relax Mode unlocks in ${h}h ${m}m.`;
+        subTxt.textContent = '36-hour server-synced cooldown active — cannot be bypassed by changing device clock.';
+        btn.disabled = true;
+        btn.textContent = 'On Cooldown';
+      } else {
+        badge.textContent = 'Ready';
+        badge.className = 'badge badge-sub';
+        mainTxt.textContent = 'Take one guilt-free break without disabling strict locks.';
+        subTxt.textContent = 'Server-synced 36h cooldown. Blocked during Overnight Sleep Lock. Auto-relocks at 00:00.';
+        btn.disabled = false;
+        btn.textContent = 'Start Relax Mode';
+      }
+    }
+
+    setInterval(() => {
+      if (document.getElementById('asbFocusModePage')?.classList.contains('open')) {
+        fmRenderRelaxMode();
+      }
+    }, 1000);
+
+    // --- TRANSPARENT FLOATING SHORTS COUNTER HUD ---
+    function fmToggleShortsOverlayHud() {
+      const fm = ensureFocusModeObj();
+      fm.shortsHudEnabled = !fm.shortsHudEnabled;
+      saveDB(true);
+      renderFloatingShortsHud();
+      showAsbToast(fm.shortsHudEnabled ? 'Transparent Shorts counter enabled.' : 'Transparent Shorts counter hidden.');
+    }
+
+    function renderFloatingShortsHud() {
+      const fm = ensureFocusModeObj();
+      const sw = document.getElementById('fmToggleShortsHud');
+      if (sw) sw.className = `fm-switch ${fm.shortsHudEnabled ? 'on' : ''}`;
+    }
+
+    // --- MOCK TEST SCORE & ACCURACY WORKSPACE ---
+    function openMockTestApp() {
+      document.getElementById('asbMockTestPage').classList.add('open');
+      renderMockTests();
+    }
+    function closeMockTestApp() {
+      document.getElementById('asbMockTestPage').classList.remove('open');
+    }
+
+    function addMockTestEntry() {
+      const name = document.getElementById('mockNameInput').value.trim();
+      const score = parseFloat(document.getElementById('mockScoreInput').value);
+      const maxMarks = parseFloat(document.getElementById('mockMaxInput').value) || 100;
+      const accuracy = parseFloat(document.getElementById('mockAccInput').value) || 0;
+      const percentile = parseFloat(document.getElementById('mockPctInput').value) || 0;
+      const quant = parseFloat(document.getElementById('mockAccQuant').value) || 0;
+      const reas = parseFloat(document.getElementById('mockAccReas').value) || 0;
+      const eng = parseFloat(document.getElementById('mockAccEng').value) || 0;
+      const ga = parseFloat(document.getElementById('mockAccGA').value) || 0;
+      const weak = document.getElementById('mockWeakInput').value.trim();
+
+      if (!name || isNaN(score)) return showAsbToast('Enter mock test name and score.', 'warn');
+      if (!Array.isArray(db.mockTests)) db.mockTests = [];
+      db.mockTests.unshift({
+        id: Date.now(), updatedAt: Date.now(), date: activeDate,
+        name, score, maxMarks, accuracy, percentile,
+        sections: { quant, reas, eng, ga }, weak
+      });
+      ['mockNameInput','mockScoreInput','mockAccInput','mockPctInput','mockAccQuant','mockAccReas','mockAccEng','mockAccGA','mockWeakInput']
+        .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      saveDB(true);
+      renderMockTests();
+      showAsbToast('Mock test logged and synced.', 'success');
+    }
+
+    function deleteMockTest(id) {
+      db.mockTests = (db.mockTests || []).filter(m => m.id !== id);
+      if (!db.deletedIds.includes(id)) db.deletedIds.push(id);
+      saveDB(true);
+      renderMockTests();
+    }
+
+    function renderMockTests() {
+      const mocks = db.mockTests || [];
+      const list = document.getElementById('mockTestList');
+      const avgBadge = document.getElementById('mockAvgBadge');
+      if (avgBadge) {
+        if (mocks.length) {
+          const avgScore = (mocks.reduce((s, m) => s + Number(m.score || 0), 0) / mocks.length).toFixed(1);
+          const avgAcc = Math.round(mocks.reduce((s, m) => s + Number(m.accuracy || 0), 0) / mocks.length);
+          avgBadge.textContent = `Avg: ${avgScore} · ${avgAcc}% Acc`;
+        } else {
+          avgBadge.textContent = 'Avg: --';
+        }
+      }
+      if (list) {
+        list.innerHTML = mocks.length ? mocks.map(m => `
+          <div class="log-item" style="flex-direction:column; align-items:stretch; gap:6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>${escapeHtml(m.name)}</strong>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="badge badge-sub">${m.score} / ${m.maxMarks}</span>
+                <button type="button" class="del-btn" onclick="deleteMockTest(${m.id})">✕</button>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:11px; color:var(--muted);">
+              <span>${escapeHtml(m.date)}</span>
+              <span>· Acc: ${m.accuracy}%</span>
+              ${m.percentile ? `<span>· %ile: ${m.percentile}%</span>` : ''}
+              ${m.weak ? `<span style="color:var(--warning);">· Fix: ${escapeHtml(m.weak)}</span>` : ''}
+            </div>
+          </div>
+        `).join('') : '<div style="text-align:center; color:var(--muted); font-size:12px; padding:14px;">No mock tests logged yet.</div>';
+      }
+
+      const canvas = document.getElementById('mockTrendChart');
+      if (canvas && typeof Chart !== 'undefined') {
+        if (mockTrendChartInst) mockTrendChartInst.destroy();
+        const ordered = [...mocks].reverse().slice(-12);
+        const txtCol = (db.settings.theme === 'light') ? '#334155' : '#cbd5e1';
+        mockTrendChartInst = new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: ordered.length ? ordered.map((m, i) => `#${i + 1}`) : ['No Data'],
+            datasets: [{
+              label: 'Score',
+              data: ordered.length ? ordered.map(m => m.score) : [0],
+              borderColor: '#6366f1',
+              backgroundColor: 'rgba(99, 102, 241, 0.16)',
+              tension: 0.35,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { color: txtCol } }, x: { ticks: { color: txtCol } } }
+          }
+        });
+      }
+    }
+
+    // --- SPACED REVISION REMINDERS (1-3-7-15 DAY RULE + OFFLINE NOTIFICATIONS) ---
+    function openRevisionApp() {
+      document.getElementById('asbRevisionPage').classList.add('open');
+      renderRevisionQueue();
+    }
+    function closeRevisionApp() {
+      document.getElementById('asbRevisionPage').classList.remove('open');
+    }
+
+    async function requestRevisionNotificationPermission() {
+      if (!('Notification' in window)) {
+        return showAsbToast('Notifications will use native Android alerts inside the APK.', 'info');
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        showAsbToast('Revision reminder notifications enabled!', 'success');
+        new Notification('ASB Spaced Revision Ready', { body: 'You will receive 1-3-7-15 day revision reminders.' });
+      } else {
+        showAsbToast('Notification permission denied in browser settings.', 'warn');
+      }
+    }
+
+    function addRevisionTopic() {
+      const subcat = document.getElementById('revSubcatSelect')?.value || DEFAULT_SUBCATS[0];
+      const topic = document.getElementById('revTopicInput')?.value.trim();
+      if (!topic) return showAsbToast('Enter a topic to schedule for revision.', 'warn');
+
+      const base = new Date();
+      const offsets = [1, 3, 7, 15];
+      const steps = offsets.map(days => {
+        const d = new Date(base.getTime() + days * 86400000);
+        return { dayOffset: days, dueDate: getLocalISODate(d), done: false };
+      });
+
+      if (!Array.isArray(db.revisions)) db.revisions = [];
+      db.revisions.unshift({
+        id: Date.now(), updatedAt: Date.now(),
+        subCategory: subcat, topic, createdDate: getLocalISODate(base), steps
+      });
+      document.getElementById('revTopicInput').value = '';
+      saveDB(true);
+      renderRevisionQueue();
+
+      // Schedule offline native Android notification for Day +1 if running inside APK
+      if (window.ASBAndroidNative && window.ASBAndroidNative.scheduleRevisionNotification) {
+        const triggerAt = Date.now() + 86400000;
+        window.ASBAndroidNative.scheduleRevisionNotification('ASB Revision Due', `${subcat}: ${topic}`, triggerAt);
+      }
+      showAsbToast('Scheduled 1-3-7-15 day revision reminders.', 'success');
+    }
+
+    function toggleRevisionStep(revId, stepIdx) {
+      const item = (db.revisions || []).find(r => r.id === revId);
+      if (!item || !item.steps || !item.steps[stepIdx]) return;
+      item.steps[stepIdx].done = !item.steps[stepIdx].done;
+      item.updatedAt = Date.now();
+      saveDB(true);
+      renderRevisionQueue();
+    }
+
+    function deleteRevisionTopic(revId) {
+      db.revisions = (db.revisions || []).filter(r => r.id !== revId);
+      if (!db.deletedIds.includes(revId)) db.deletedIds.push(revId);
+      saveDB(true);
+      renderRevisionQueue();
+    }
+
+    function getDueRevisionsCount() {
+      const today = getLocalISODate(new Date());
+      let due = 0;
+      (db.revisions || []).forEach(r => {
+        (r.steps || []).forEach(s => { if (!s.done && s.dueDate <= today) due++; });
+      });
+      return due;
+    }
+
+    function renderRevisionQueue() {
+      const revs = db.revisions || [];
+      const today = getLocalISODate(new Date());
+      const dueCount = getDueRevisionsCount();
+      const badge = document.getElementById('revDueCountBadge');
+      if (badge) badge.textContent = `${dueCount} Due Today`;
+      const list = document.getElementById('revisionList');
+      if (!list) return;
+
+      list.innerHTML = revs.length ? revs.map(r => `
+        <div class="log-item" style="flex-direction:column; align-items:stretch; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <span class="badge badge-sub">${escapeHtml(r.subCategory)}</span>
+              <div style="font-weight:700; margin-top:4px;">${escapeHtml(r.topic)}</div>
+            </div>
+            <button type="button" class="del-btn" onclick="deleteRevisionTopic(${r.id})">✕</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${(r.steps || []).map((s, idx) => {
+              const isDue = !s.done && s.dueDate <= today;
+              const cls = s.done ? 'btn-success' : (isDue ? 'btn-warning' : 'btn-soft');
+              return `<button type="button" class="btn ${cls} btn-xs" onclick="toggleRevisionStep(${r.id}, ${idx})">${s.done ? '✓ ' : ''}Day ${s.dayOffset} (${s.dueDate.slice(5)})</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('') : '<div style="text-align:center; color:var(--muted); font-size:12px; padding:14px;">No revision topics scheduled yet.</div>';
+    }
+
+    function updateExamToolBadges() {
+      const mEl = document.getElementById('drawerMockCountBadge');
+      const rEl = document.getElementById('drawerRevDueBadge');
+      if (mEl) mEl.textContent = String((db.mockTests || []).length);
+      const due = getDueRevisionsCount();
+      if (rEl) rEl.textContent = `${due} Due`;
+    }
+
+    // --- BOTTOM SECTION: STUDY VS. DISTRACTION EFFICIENCY & 28-DAY CONSISTENCY HEATMAP ---
+    function renderEfficiencyAndHeatmap() {
+      const fm = ensureFocusModeObj();
+      const studyMins = (db.logs || []).filter(l => l.date === activeDate && l.isStudy).reduce((a, b) => a + (b.minutes || 0), 0);
+      const screenMins = fmTotalScreenMins();
+      const total = studyMins + screenMins;
+      const effPct = total > 0 ? Math.round((studyMins / total) * 100) : 0;
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('effScoreBadge', `Efficiency: ${effPct}%`);
+      setTxt('effStudyVal', formatMinsHM(studyMins));
+      setTxt('effScreenVal', formatMinsHM(screenMins));
+      setTxt('effShortsVal', String(fm.shortsWatched || 0));
+      setTxt('effRatioLabel', `${effPct}% Study`);
+
+      const bar = document.getElementById('effRatioBar');
+      if (bar) {
+        bar.style.width = `${effPct}%`;
+        bar.style.background = effPct >= 65 ? 'var(--success)' : effPct >= 40 ? 'var(--warning)' : 'var(--danger)';
+      }
+      const verdict = document.getElementById('effVerdictBadge');
+      if (verdict) {
+        verdict.textContent = effPct >= 70 ? 'Strong Focus' : effPct >= 45 ? 'Balanced' : 'High Distraction';
+        verdict.className = effPct >= 70 ? 'badge badge-sub' : effPct >= 45 ? 'badge badge-date' : 'badge badge-danger';
+      }
+
+      // 28-Day Study Consistency Heatmap
+      const grid = document.getElementById('studyHeatmapGrid');
+      if (!grid) return;
+      const byDate = {};
+      (db.logs || []).filter(l => l.isStudy).forEach(l => {
+        byDate[l.date] = (byDate[l.date] || 0) + (l.minutes || 0);
+      });
+      const base = new Date();
+      let activeDays = 0;
+      let cells = '';
+      for (let i = 27; i >= 0; i--) {
+        const d = new Date(base.getTime() - i * 86400000);
+        const iso = getLocalISODate(d);
+        const mins = byDate[iso] || 0;
+        if (mins > 0) activeDays++;
+        const lvl = mins >= 360 ? 'lvl-4' : mins >= 240 ? 'lvl-3' : mins >= 120 ? 'lvl-2' : mins > 0 ? 'lvl-1' : '';
+        cells += `<div class="heatmap-cell ${lvl}" title="${iso}: ${formatMinsHM(mins)}">${d.getDate()}</div>`;
+      }
+      grid.innerHTML = cells;
+      setTxt('heatmapActiveDaysBadge', `${activeDays} / 28 Active`);
+    }
+
   </script>
 </body>
 </html>
