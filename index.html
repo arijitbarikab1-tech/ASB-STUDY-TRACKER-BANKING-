@@ -1236,17 +1236,27 @@
     .fm-toast.success { background: var(--success); color: #ffffff; border-color: transparent; }
     .fm-toast.warn { background: var(--danger); color: #ffffff; border-color: transparent; }
 
-    /* --- 28-DAY CONSISTENCY HEATMAP --- */
-    .heatmap-grid {
+    /* --- FULL-YEAR / MONTHLY CONSISTENCY & RATIO HEATMAP --- */
+    .heatmap-weekdays {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
       gap: 6px;
       margin-top: 10px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 6px;
     }
     .heatmap-cell {
       aspect-ratio: 1 / 1;
       border-radius: 8px;
-      background: var(--bg-elevated);
+      background: transparent;
       border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
@@ -1255,11 +1265,112 @@
       font-size: 10px;
       font-weight: 700;
       color: var(--muted);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      user-select: none;
     }
-    .heatmap-cell.lvl-1 { background: rgba(99, 102, 241, 0.22); color: var(--text); }
-    .heatmap-cell.lvl-2 { background: rgba(99, 102, 241, 0.45); color: #ffffff; }
-    .heatmap-cell.lvl-3 { background: rgba(16, 185, 129, 0.65); color: #ffffff; }
-    .heatmap-cell.lvl-4 { background: #10b981; color: #ffffff; border-color: rgba(255, 255, 255, 0.22); }
+    .heatmap-cell:hover { transform: scale(1.06); border-color: var(--accent); }
+    .heatmap-cell.empty-pad { background: transparent; border-color: transparent; cursor: default; pointer-events: none; }
+    .heatmap-cell.lvl-0 { background: transparent; color: var(--muted); }
+    .heatmap-cell.lvl-neg { background: rgba(239, 68, 68, 0.78); color: #ffffff; border-color: rgba(239, 68, 68, 0.9); }
+    .heatmap-cell.lvl-1 { background: rgba(16, 185, 129, 0.22); color: var(--text); border-color: rgba(16, 185, 129, 0.35); }
+    .heatmap-cell.lvl-2 { background: rgba(16, 185, 129, 0.48); color: #ffffff; border-color: rgba(16, 185, 129, 0.55); }
+    .heatmap-cell.lvl-3 { background: rgba(16, 185, 129, 0.76); color: #ffffff; border-color: rgba(16, 185, 129, 0.85); }
+    .heatmap-cell.lvl-4 { background: #059669; color: #ffffff; border-color: rgba(255, 255, 255, 0.35); box-shadow: 0 0 8px rgba(16, 185, 129, 0.35); }
+    .heatmap-cell.active-day { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .heatmap-year-wrap {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .heatmap-mini-month {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .heatmap-mini-title {
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text);
+    }
+    .heatmap-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+    .heatmap-mini-grid .heatmap-cell {
+      border-radius: 4px;
+      font-size: 8px;
+      font-weight: 600;
+    }
+    .heatmap-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .hm-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      vertical-align: -2px;
+      margin-right: 3px;
+      border: 1px solid var(--border);
+    }
+
+    .top-streak-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(245, 158, 11, 0.55);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(234, 88, 12, 0.16));
+      color: var(--warning);
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.18);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .top-streak-pill:hover { transform: scale(1.04); background: rgba(245, 158, 11, 0.24); }
+    .sm-pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sm-topic-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sm-topic-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .sm-question-box {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 18px;
+      text-align: center;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .sm-question-box.flash-ok { border-color: var(--success); background: rgba(16, 185, 129, 0.14); }
+    .sm-question-box.flash-bad { border-color: var(--danger); background: rgba(239, 68, 68, 0.14); }
   </style>
 </head>
 <body>
@@ -1377,6 +1488,10 @@
         </span>
       </div>
 
+      <button type="button" id="topBarStreakPill" class="top-streak-pill" onclick="scrollToSection('efficiencyHeatmapSection')" title="Jump to Streak &amp; 31-Day Challenge">
+        <span style="font-size:14px;">🔥</span><span id="topBarStreakText">Day 1 Streak</span>
+      </button>
+
       <button type="button" id="btnOpenFocusModeShortcut" class="focus-shortcut-pill" onclick="openFocusModeApp()" title="Open ASB Focus Mode">
         <span id="shortcutLockIcon">🔒</span>
         <span>Screen Time</span>
@@ -1456,6 +1571,10 @@
           <button class="btn btn-soft" style="justify-content:space-between;" onclick="toggleDrawer(false); openRevisionApp();">
             <span>🧠 Spaced Revision (1-3-7-15)</span>
             <span class="badge badge-date" id="drawerRevDueBadge">0 Due</span>
+          </button>
+          <button class="btn btn-soft" style="justify-content:space-between;" onclick="toggleDrawer(false); openSpeedMathApp();">
+            <span>⚡ Speed Math Drill (Banking)</span>
+            <span class="badge badge-sub" id="drawerSpeedMathBestBadge">Play</span>
           </button>
         </div>
 
@@ -1576,6 +1695,7 @@
             <select id="mainCategory" onchange="handleLoggerCategoryChange()">
               <option value="Video Class / Lecture">📹 Video Class / Lecture</option>
               <option value="Self Study & Practice">📚 Self Study &amp; Practice</option>
+              <option value="Study App (Auto)">📱 Study App (Auto)</option>
               <option value="Sleep">😴 Sleep</option>
               <option value="Social Media">📱 Social Media</option>
               <option value="Daily Routine / Other">⚡ Daily Routine / Other</option>
@@ -1785,12 +1905,31 @@
           </div>
 
           <div class="card">
-            <div class="card-title" style="margin-bottom:4px;">
-              <span>Last 28 Days Study Consistency</span>
-              <span class="badge" id="heatmapActiveDaysBadge">0 / 28 Active</span>
+            <div class="card-title" style="margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+              <span>Study Consistency &amp; Ratio Calendar</span>
+              <span class="badge badge-sub" id="heatmapActiveDaysBadge">0 Active · Streak 0d</span>
             </div>
-            <div style="font-size:11px; color:var(--muted);">Brighter squares represent higher daily study hours.</div>
-            <div class="heatmap-grid" id="studyHeatmapGrid"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+              <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="hmShiftPeriod(-1)">◀</button>
+                <span id="hmPeriodLabel" style="font-size:12px; font-weight:800; min-width:92px; text-align:center;">Month</span>
+                <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="hmShiftPeriod(1)">▶</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" id="hmBtn31" class="btn btn-ghost" style="padding:4px 8px; font-size:11px;" onclick="hmSetView('challenge31')">31-Day</button>
+                <button type="button" id="hmBtnMonth" class="btn btn-primary" style="padding:4px 8px; font-size:11px;" onclick="hmSetView('month')">Month</button>
+                <button type="button" id="hmBtnYear" class="btn btn-ghost" style="padding:4px 8px; font-size:11px;" onclick="hmSetView('year')">Full Year</button>
+              </div>
+            </div>
+            <div style="font-size:11px; color:var(--muted);">Tap any day to load its full study &amp; app breakdown at the top.</div>
+            <div id="studyHeatmapContainer"></div>
+            <div class="heatmap-legend">
+              <span><i class="hm-dot" style="background:transparent;"></i>Idle</span>
+              <span><i class="hm-dot" style="background:rgba(239,68,68,0.8);"></i>Negative Ratio</span>
+              <span><i class="hm-dot" style="background:rgba(16,185,129,0.22);"></i>Low</span>
+              <span><i class="hm-dot" style="background:rgba(16,185,129,0.55);"></i>Med</span>
+              <span><i class="hm-dot" style="background:#059669;"></i>Deep Study</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1809,9 +1948,6 @@
       </button>
       <button class="nav-item" onclick="openFocusModeApp()">
         <span style="font-size:15px;">🔒</span><span>Focus Mode</span>
-      </button>
-      <button class="nav-item" onclick="toggleThemeMode()">
-        <span style="font-size:15px;" id="bottomThemeIcon">☀️</span><span>Theme</span>
       </button>
       <button class="nav-item" onclick="toggleDrawer(true)">
         <span style="font-size:15px;">☰</span><span>Menu</span>
@@ -2282,6 +2418,21 @@
             Your Android mobile screen time, YouTube/Shorts usage, and study logs sync automatically through your Google account to Firebase (<code style="color:var(--accent-text);">asb_users/&lt;uid&gt;/focusMode</code>) and are viewable on your laptop anytime. Enable the Windows link below whenever you want to control laptop websites and combine mobile + laptop YouTube usage.
           </p>
 
+          <div style="display:flex; flex-direction:column; gap:10px; background:var(--bg-elevated); padding:14px; border-radius:18px; margin-bottom:4px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <span style="font-size:13px; font-weight:800;">📚 Auto-Tracked Study Apps (Counts as Study Hours)</span>
+              <span class="badge badge-sub">Digital Wellbeing → Study</span>
+            </div>
+            <div style="font-size:11px; color:var(--muted); line-height:1.45;">
+              Time spent in these Android study apps is detected automatically from Digital Wellbeing and logged directly under your daily Study Hours.
+            </div>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="fmStudyAppInput" placeholder="Add study app (e.g. Testbook, Oliveboard)" />
+              <button type="button" class="btn btn-primary" onclick="fmAddStudyApp()">+ Add App</button>
+            </div>
+            <div id="fmStudyAppsList" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+          </div>
+
           <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-elevated); padding:12px 14px; border-radius:16px; gap:10px;">
             <div>
               <div style="font-size:13px; font-weight:700;">Attach Windows Laptop &amp; Browser Control</div>
@@ -2566,7 +2717,84 @@
   <!-- ===================================================================== -->
   <!-- SPACED REVISION REMINDERS (1-3-7-15 DAY RULE + OFFLINE NOTIFICATIONS) -->
   <!-- ===================================================================== -->
-  <div id="asbRevisionPage" class="fm-overlay-page">
+    <!-- SEPARATE FULL-SCREEN BANKING SPEED MATH DRILL -->
+  <div id="asbSpeedMathPage" class="fm-overlay-page">
+    <div class="fm-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;" onclick="closeSpeedMathApp()">← Back</button>
+        <div>
+          <div style="font-size:15px; font-weight:800;">⚡ Banking Speed Math Drill</div>
+          <div style="font-size:11px; color:var(--muted);">Separate Practice Arena · Addition · Subtraction · Multiplication · Fractions &amp; % · Squares · Cubes</div>
+        </div>
+      </div>
+      <span class="badge badge-sub" id="smBestScorePill">Best: 0</span>
+    </div>
+
+    <div class="fm-body" style="max-width:760px; margin:0 auto; width:100%; display:flex; flex-direction:column; gap:14px;">
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:12px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;">Select Topic</div>
+        <div class="sm-pill-row" id="smTopicRow">
+          <button type="button" class="sm-topic-pill active" onclick="smSelectTopic('mixed', this)">Mixed Banking</button>
+          <button type="button" class="sm-topic-pill" onclick="smSelectTopic('add', this)">Addition</button>
+          <button type="button" class="sm-topic-pill" onclick="smSelectTopic('sub', this)">Subtraction</button>
+          <button type="button" class="sm-topic-pill" onclick="smSelectTopic('mul', this)">Multiplication</button>
+          <button type="button" class="sm-topic-pill" onclick="smSelectTopic('fracpct', this)">Fractions &amp; %</button>
+          <button type="button" class="sm-topic-pill" onclick="smSelectTopic('sq', this)">Squares (11–40)</button>
+          <button type="button" class="sm-topic-pill" onclick="smSelectTopic('cube', this)">Cubes (2–20)</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="sm-pill-row" id="smModeRow">
+            <button type="button" class="sm-topic-pill active" onclick="smSelectDuration(60, this)">1 Min</button>
+            <button type="button" class="sm-topic-pill" onclick="smSelectDuration(120, this)">2 Min</button>
+            <button type="button" class="sm-topic-pill" onclick="smSelectDuration(300, this)">5 Min</button>
+            <button type="button" class="sm-topic-pill" onclick="smSelectDuration(0, this)">20 Qs Sprint</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="smStartBtn" class="btn btn-primary" onclick="smStartGame()">▶ Start Drill</button>
+            <button type="button" id="smStopBtn" class="btn btn-ghost" style="display:none;" onclick="smFinishGame()">■ End</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
+        <div class="mini-stat-card" style="padding:10px 6px;">
+          <div style="font-size:10px; color:var(--muted);">Time / Q</div>
+          <div class="mini-stat-val" id="smTimerVal" style="font-size:16px; color:var(--accent-text);">01:00</div>
+        </div>
+        <div class="mini-stat-card" style="padding:10px 6px;">
+          <div style="font-size:10px; color:var(--muted);">Score</div>
+          <div class="mini-stat-val" id="smScoreVal" style="font-size:16px; color:var(--success);">0</div>
+        </div>
+        <div class="mini-stat-card" style="padding:10px 6px;">
+          <div style="font-size:10px; color:var(--muted);">Accuracy</div>
+          <div class="mini-stat-val" id="smAccVal" style="font-size:16px; color:var(--text);">100%</div>
+        </div>
+        <div class="mini-stat-card" style="padding:10px 6px;">
+          <div style="font-size:10px; color:var(--muted);">Streak</div>
+          <div class="mini-stat-val" id="smStreakVal" style="font-size:16px; color:var(--warning);">0 🔥</div>
+        </div>
+      </div>
+
+      <div class="sm-question-box" id="smQuestionBox">
+        <div id="smTopicHint" style="font-size:11px; font-weight:700; color:var(--muted); margin-bottom:8px;">READY TO TRAIN</div>
+        <div id="smQuestionText" style="font-size:34px; font-weight:900; letter-spacing:-0.02em; margin-bottom:16px;">Press Start Drill</div>
+        <div style="display:flex; justify-content:center; gap:8px; max-width:340px; margin:0 auto;">
+          <input type="text" inputmode="decimal" id="smAnswerInput" placeholder="Type answer..." disabled style="text-align:center; font-size:18px; font-weight:800;" onkeydown="if(event.key==='Enter') smSubmitAnswer()" />
+          <button type="button" id="smSubmitBtn" class="btn btn-primary" disabled onclick="smSubmitAnswer()">Check</button>
+          <button type="button" id="smSkipBtn" class="btn btn-ghost" disabled onclick="smSkipQuestion()">Skip</button>
+        </div>
+        <div id="smFeedbackLine" style="font-size:12px; font-weight:700; margin-top:10px; min-height:18px; color:var(--muted);"></div>
+      </div>
+
+      <div class="card" id="smSummaryCard" style="display:none; flex-direction:column; gap:8px;">
+        <div style="font-size:14px; font-weight:800;">🏁 Drill Summary</div>
+        <div id="smSummaryText" style="font-size:13px; color:var(--text); line-height:1.55;"></div>
+      </div>
+    </div>
+  </div>
+
+<div id="asbRevisionPage" class="fm-overlay-page">
     <div class="fm-header">
       <div class="fm-header-left">
         <button type="button" class="btn btn-soft btn-xs" onclick="closeRevisionApp()">← Study Tracker</button>
@@ -2682,6 +2910,7 @@
         shortsLimit: 20,
         shortsHudEnabled: true,
         relaxMode: { lastUsedAt: 0, activeUntil: 0, durationMins: 30 },
+        studyApps: ['Learning Capsule', 'Reasoning by Puneet Sir', 'SmartKeeda', 'English Class'],
         apps: [
           { id: 'fm-1', name: 'Instagram', category: 'Social', usedMins: 45, limitMins: 45, strict: true, sealInBox: true, color: '#ec4899' },
           { id: 'fm-2', name: 'YouTube', category: 'Video', usedMins: 50, limitMins: 60, strict: true, sealInBox: true, color: '#ef4444' },
@@ -2794,22 +3023,36 @@
 
     function ensureFocusModeObj() {
       const def = createDefaultFocusMode();
-      if (!db.focusMode) db.focusMode = def;
-      db.focusMode = {
-        ...def,
-        ...db.focusMode,
-        overnightLock: { ...def.overnightLock, ...(db.focusMode.overnightLock || {}) },
-        relaxMode: { ...def.relaxMode, ...(db.focusMode.relaxMode || {}) },
-        windowsSync: {
-          enabled: false,
-          blockedSites: ['youtube.com', 'instagram.com', 'reddit.com'],
-          ...(db.focusMode.windowsSync || {})
-        },
-        apps: Array.isArray(db.focusMode.apps) ? db.focusMode.apps : def.apps,
-        schedules: Array.isArray(db.focusMode.schedules) ? db.focusMode.schedules : def.schedules,
-        focusHistory: Array.isArray(db.focusMode.focusHistory) ? db.focusMode.focusHistory : def.focusHistory
-      };
-      return db.focusMode;
+      if (!db.focusMode || typeof db.focusMode !== 'object') db.focusMode = def;
+      const fm = db.focusMode;
+      Object.keys(def).forEach(k => {
+        if (fm[k] === undefined) fm[k] = def[k];
+      });
+      if (!fm.overnightLock || typeof fm.overnightLock !== 'object') {
+        fm.overnightLock = { ...def.overnightLock };
+      } else {
+        Object.keys(def.overnightLock).forEach(k => {
+          if (fm.overnightLock[k] === undefined) fm.overnightLock[k] = def.overnightLock[k];
+        });
+      }
+      if (!fm.relaxMode || typeof fm.relaxMode !== 'object') {
+        fm.relaxMode = { ...def.relaxMode };
+      } else {
+        Object.keys(def.relaxMode).forEach(k => {
+          if (fm.relaxMode[k] === undefined) fm.relaxMode[k] = def.relaxMode[k];
+        });
+      }
+      if (!fm.windowsSync || typeof fm.windowsSync !== 'object') {
+        fm.windowsSync = { enabled: false, blockedSites: ['youtube.com', 'instagram.com', 'reddit.com'] };
+      } else {
+        if (fm.windowsSync.enabled === undefined) fm.windowsSync.enabled = false;
+        if (!Array.isArray(fm.windowsSync.blockedSites)) fm.windowsSync.blockedSites = ['youtube.com', 'instagram.com', 'reddit.com'];
+      }
+      if (!Array.isArray(fm.apps)) fm.apps = def.apps;
+      if (!Array.isArray(fm.schedules)) fm.schedules = def.schedules;
+      if (!Array.isArray(fm.focusHistory)) fm.focusHistory = def.focusHistory;
+      if (!Array.isArray(fm.studyApps) || fm.studyApps.length === 0) fm.studyApps = [...def.studyApps];
+      return fm;
     }
 
     // =========================================================================
@@ -3018,6 +3261,9 @@
       document.getElementById('drawerUserEmailLabel').textContent = user.email;
       loadLocalCacheAndMigrateLegacy(user);
       startRealtimeCloudSync(user.uid);
+      if (window.ASBAndroidNative && window.ASBAndroidNative.checkPermissionsPrompt) {
+        setTimeout(() => { try { window.ASBAndroidNative.checkPermissionsPrompt(); } catch (e) {} }, 1200);
+      }
     }
 
     function loadLocalCacheAndMigrateLegacy(user) {
@@ -3086,8 +3332,22 @@
 
       const baseFM = baseDB.focusMode || createDefaultFocusMode();
       const incFM = incomingDB.focusMode || null;
+      const defFM = createDefaultFocusMode();
       const mergedFM = (incFM && (incFM.updatedAt || 0) >= (baseFM.updatedAt || 0))
-        ? { ...createDefaultFocusMode(), ...baseFM, ...incFM, overnightLock: { ...createDefaultFocusMode().overnightLock, ...(baseFM.overnightLock || {}), ...(incFM.overnightLock || {}) } }
+        ? {
+            ...defFM,
+            ...baseFM,
+            ...incFM,
+            overnightLock: { ...defFM.overnightLock, ...(baseFM.overnightLock || {}), ...(incFM.overnightLock || {}) },
+            relaxMode: { ...defFM.relaxMode, ...(baseFM.relaxMode || {}), ...(incFM.relaxMode || {}) },
+            windowsSync: {
+              enabled: false,
+              blockedSites: ['youtube.com', 'instagram.com', 'reddit.com'],
+              ...(baseFM.windowsSync || {}),
+              ...(incFM.windowsSync || {})
+            },
+            studyApps: Array.from(new Set([...(defFM.studyApps || []), ...(baseFM.studyApps || []), ...(incFM.studyApps || [])]))
+          }
         : baseFM;
 
       return {
@@ -3125,8 +3385,8 @@
           safeSetLS(getUserLocalCacheKey(uid), JSON.stringify(db));
           if (!isCloudReady) {
             isCloudReady = true;
-            const localCount = (db.logs?.length || 0) + (db.todos?.length || 0);
-            const cloudCount = (cloudData.logs?.length || 0) + (cloudData.todos?.length || 0);
+            const localCount = (db.logs?.length || 0) + (db.todos?.length || 0) + (db.mockTests?.length || 0) + (db.revisions?.length || 0);
+            const cloudCount = (cloudData.logs?.length || 0) + (cloudData.todos?.length || 0) + (cloudData.mockTests?.length || 0) + (cloudData.revisions?.length || 0);
             if (localCount > cloudCount || !cloudData.focusMode) pushToCloud();
           }
         } else {
@@ -3288,7 +3548,7 @@
       });
       const icon = isLight ? '🌙' : '☀️';
       document.getElementById('themeToggleBtn').textContent = icon;
-      document.getElementById('bottomThemeIcon').textContent = icon;
+      (document.getElementById('bottomThemeIcon') || {}).textContent = icon;
       document.getElementById('drawerThemeBtn').textContent = isLight ? 'Switch to Night Mode' : 'Switch to Day Mode';
       renderAnalytics();
       if (document.getElementById('asbFocusModePage').classList.contains('open')) renderFocusModeAll();
@@ -3356,7 +3616,7 @@
 
     function handleLoggerCategoryChange() {
       const mainCat = document.getElementById('mainCategory').value;
-      const isStudy = (mainCat === 'Video Class / Lecture' || mainCat === 'Self Study & Practice');
+      const isStudy = (mainCat === 'Video Class / Lecture' || mainCat === 'Self Study & Practice' || mainCat === 'Study App (Auto)');
       document.getElementById('loggerSubcatWrapper').style.display = isStudy ? 'block' : 'none';
       document.getElementById('generalNoteWrapper').style.display = isStudy ? 'none' : 'block';
     }
@@ -3410,7 +3670,7 @@
 
     function recordActivity(minutes) {
       const mainCategory = document.getElementById('mainCategory').value;
-      const isStudy = (mainCategory === 'Video Class / Lecture' || mainCategory === 'Self Study & Practice');
+      const isStudy = (mainCategory === 'Video Class / Lecture' || mainCategory === 'Self Study & Practice' || mainCategory === 'Study App (Auto)');
       const subCategory = isStudy ? document.getElementById('subCategory').value : mainCategory;
       const note = isStudy ? document.getElementById('classNote').value.trim() : document.getElementById('generalNote').value.trim();
       const finalNote = note || (isStudy ? 'Study Session' : mainCategory);
@@ -3930,8 +4190,10 @@
         fmOpenModal('fmModalLockWarning');
       } else {
         fmOpenUnlockChallenge('Unlock Screen Time Limit Settings', () => {
-          fm.strictLimitsLocked = false;
+          const liveFm = ensureFocusModeObj();
+          liveFm.strictLimitsLocked = false;
           saveDB(true);
+          renderFocusModeAll();
           showAsbToast('Strict Limit Lock disabled.', 'warn');
         });
       }
@@ -3953,9 +4215,14 @@
         fmOpenModal('fmModalUninstallWarning');
       } else {
         fmOpenUnlockChallenge('Disable Anti-Uninstall Protection', () => {
-          fm.antiUninstallEnabled = false;
+          const liveFm = ensureFocusModeObj();
+          liveFm.antiUninstallEnabled = false;
+          if (window.ASBAndroidNative && window.ASBAndroidNative.disableDeviceAdmin) {
+            try { window.ASBAndroidNative.disableDeviceAdmin(); } catch (e) {}
+          }
           saveDB(true);
-          showAsbToast('Anti-Uninstall Protection disabled.', 'warn');
+          renderFocusModeAll();
+          showAsbToast('Anti-Uninstall Protection & Device Admin disabled.', 'warn');
         });
       }
     }
@@ -3972,7 +4239,7 @@
     function fmRequestToggleAutoBlock() {
       const fm = ensureFocusModeObj();
       if (fm.strictLimitsLocked && fm.autoBlock) {
-        fmOpenUnlockChallenge('Disable Auto-Block Shield', () => { fm.autoBlock = false; saveDB(true); });
+        fmOpenUnlockChallenge('Disable Auto-Block Shield', () => { ensureFocusModeObj().autoBlock = false; saveDB(true); renderFocusModeAll(); });
         return;
       }
       fm.autoBlock = !fm.autoBlock;
@@ -3983,8 +4250,9 @@
       const fm = ensureFocusModeObj();
       if (fm.strictLimitsLocked && fm.overnightLock.enabled) {
         fmOpenUnlockChallenge('Disable Overnight Sleep Lock', () => {
-          fm.overnightLock.enabled = false;
+          ensureFocusModeObj().overnightLock.enabled = false;
           saveDB(true);
+          renderFocusModeAll();
           showAsbToast('Overnight Sleep Lock disabled.', 'warn');
         });
         return;
@@ -4066,7 +4334,7 @@
 
     function fmResetShorts() {
       const fm = ensureFocusModeObj();
-      const doIt = () => { fm.shortsWatched = 0; saveDB(true); showAsbToast('Shorts count reset to 0.', 'success'); };
+      const doIt = () => { ensureFocusModeObj().shortsWatched = 0; saveDB(true); renderFocusModeAll(); showAsbToast('Shorts count reset to 0.', 'success'); };
       if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Reset Shorts Counter', doIt);
       else doIt();
     }
@@ -4076,7 +4344,7 @@
       const num = Math.max(1, parseInt(val) || 20);
       if (fm.strictLimitsLocked && num > fm.shortsLimit) {
         document.getElementById('fmSettingShortsLimit').value = fm.shortsLimit;
-        fmOpenUnlockChallenge('Increase Daily Shorts Cap', () => { fm.shortsLimit = num; saveDB(true); });
+        fmOpenUnlockChallenge('Increase Daily Shorts Cap', () => { ensureFocusModeObj().shortsLimit = num; saveDB(true); renderFocusModeAll(); });
         return;
       }
       fm.shortsLimit = num;
@@ -4169,7 +4437,7 @@
 
     function fmDeleteApp(id) {
       const fm = ensureFocusModeObj();
-      const doIt = () => { fm.apps = fm.apps.filter(a => a.id !== id); saveDB(true); showAsbToast('App limit removed.'); };
+      const doIt = () => { const liveFm = ensureFocusModeObj(); liveFm.apps = liveFm.apps.filter(a => a.id !== id); saveDB(true); renderFocusModeAll(); showAsbToast('App limit removed.'); };
       if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Delete App Limit', doIt);
       else doIt();
     }
@@ -4319,7 +4587,7 @@
 
     function fmDeleteSchedule(id) {
       const fm = ensureFocusModeObj();
-      const doIt = () => { fm.schedules = fm.schedules.filter(s => s.id !== id); saveDB(true); };
+      const doIt = () => { const liveFm = ensureFocusModeObj(); liveFm.schedules = liveFm.schedules.filter(s => s.id !== id); saveDB(true); renderFocusModeAll(); };
       if (fm.strictLimitsLocked) fmOpenUnlockChallenge('Delete Schedule', doIt);
       else doIt();
     }
@@ -4479,6 +4747,7 @@
 
       fmRenderRelaxMode();
       fmRenderWindowsSync();
+      fmRenderStudyApps();
       if (fmActiveTab === 'insights') renderFocusCharts();
     }
 
@@ -4626,8 +4895,78 @@
       fmRenderWindowsSync();
     }
 
+    function fmRenderStudyApps() {
+      const fm = ensureFocusModeObj();
+      const list = document.getElementById('fmStudyAppsList');
+      if (!list) return;
+      const apps = Array.isArray(fm.studyApps) ? fm.studyApps : [];
+      list.innerHTML = apps.map((name, i) => `
+        <span class="badge badge-sub" style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px;">
+          ${escapeHtml(name)}
+          <button type="button" onclick="fmRemoveStudyApp(${i})" style="background:none; border:none; color:inherit; cursor:pointer; font-weight:800; padding:0 2px;">×</button>
+        </span>
+      `).join('');
+    }
+
+    function fmAddStudyApp() {
+      const inp = document.getElementById('fmStudyAppInput');
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (!val) return showAsbToast('Enter a study app name first.', 'warn');
+      const fm = ensureFocusModeObj();
+      if (!Array.isArray(fm.studyApps)) fm.studyApps = [];
+      if (!fm.studyApps.some(a => a.toLowerCase() === val.toLowerCase())) {
+        fm.studyApps.push(val);
+        saveDB(true);
+        fmRenderStudyApps();
+        showAsbToast(`${val} added to auto-tracked Study Apps.`, 'success');
+      }
+      inp.value = '';
+    }
+
+    function fmRemoveStudyApp(idx) {
+      const fm = ensureFocusModeObj();
+      if (!Array.isArray(fm.studyApps)) return;
+      fm.studyApps.splice(idx, 1);
+      saveDB(true);
+      fmRenderStudyApps();
+    }
+
     // Native Android / Windows Companion Bridge
     window.ASBFocusBridge = {
+      getStudyApps: () => ensureFocusModeObj().studyApps || [],
+      pushStudyAppUsageFromAndroid: (appName, mins) => {
+        const cleanName = String(appName || '').trim();
+        const nextMins = Math.max(0, Math.round(Number(mins) || 0));
+        if (!cleanName || nextMins < 1) return false;
+        const todayStr = getLocalISODate(new Date());
+        if (!Array.isArray(db.logs)) db.logs = [];
+        const existing = db.logs.find(
+          l => l && l.date === todayStr && l.autoTracked === true && l.autoTrackType === 'study' && String(l.sourceApp || '').toLowerCase() === cleanName.toLowerCase()
+        );
+        if (existing) {
+          if (Number(existing.minutes || 0) === nextMins) return false;
+          existing.minutes = nextMins;
+          existing.updatedAt = Date.now();
+        } else {
+          db.logs.unshift({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            updatedAt: Date.now(),
+            date: todayStr,
+            mainCategory: 'Study App (Auto)',
+            subCategory: cleanName,
+            note: 'Auto-synced from Study App',
+            minutes: nextMins,
+            isStudy: true,
+            autoTracked: true,
+            autoTrackType: 'study',
+            sourceApp: cleanName,
+            ownerEmail: currentUser?.email || ''
+          });
+        }
+        saveDB(true);
+        return true;
+      },
       getWindowsSyncConfig: () => ensureFocusModeObj().windowsSync,
       pushWebUsageFromWindows: (domain, mins) => {
         const fm = ensureFocusModeObj();
@@ -4653,15 +4992,60 @@
       getShortsLimit: () => Number(ensureFocusModeObj().shortsLimit || 30),
       pushShortsFromAndroid: (count) => {
         const fm = ensureFocusModeObj();
-        fm.shortsWatched = Math.max(fm.shortsWatched || 0, Number(count) || 0);
+        const nextVal = Math.max(0, Number(count) || 0);
+        if (Number(fm.shortsWatched || 0) === nextVal) return false;
+        fm.shortsWatched = nextVal;
         saveDB(true);
         return true;
       },
       getDailyResetHour: () => Number(ensureFocusModeObj().overnightLock.dailyResetHour ?? 6),
       pushUsageFromAndroid: (appName, mins) => {
         const fm = ensureFocusModeObj();
-        const app = fm.apps.find(a => a.name.toLowerCase() === String(appName).toLowerCase());
-        if (app) { app.usedMins = Math.max(0, Number(mins) || 0); saveDB(true); return true; }
+        const cleanName = String(appName || '').trim();
+        const app = fm.apps.find(a => a.name.toLowerCase() === cleanName.toLowerCase());
+        const nextMins = Math.max(0, Math.round(Number(mins) || 0));
+        let changed = false;
+
+        if (app && Number(app.usedMins || 0) !== nextMins) {
+          app.usedMins = nextMins;
+          changed = true;
+        }
+
+        // Auto-sync Digital Wellbeing social media usage into Today's Activity Log (Social Media)
+        if (nextMins >= 1 && cleanName) {
+          const todayStr = getLocalISODate(new Date());
+          if (!Array.isArray(db.logs)) db.logs = [];
+          const existing = db.logs.find(
+            l => l && l.date === todayStr && l.autoTracked === true && String(l.sourceApp || '').toLowerCase() === cleanName.toLowerCase()
+          );
+          if (existing) {
+            if (Number(existing.minutes || 0) !== nextMins) {
+              existing.minutes = nextMins;
+              existing.updatedAt = Date.now();
+              changed = true;
+            }
+          } else {
+            db.logs.unshift({
+              id: Date.now() + Math.floor(Math.random() * 1000),
+              updatedAt: Date.now(),
+              date: todayStr,
+              mainCategory: 'Social Media',
+              subCategory: cleanName,
+              note: 'Auto-synced from Digital Wellbeing',
+              minutes: nextMins,
+              isStudy: false,
+              autoTracked: true,
+              sourceApp: cleanName,
+              ownerEmail: currentUser?.email || ''
+            });
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          saveDB(true);
+          return true;
+        }
         return false;
       }
     };
@@ -5200,28 +5584,381 @@
         verdict.className = effPct >= 70 ? 'badge badge-sub' : effPct >= 45 ? 'badge badge-date' : 'badge badge-danger';
       }
 
-      // 28-Day Study Consistency Heatmap
-      const grid = document.getElementById('studyHeatmapGrid');
-      if (!grid) return;
-      const byDate = {};
-      (db.logs || []).filter(l => l.isStudy).forEach(l => {
-        byDate[l.date] = (byDate[l.date] || 0) + (l.minutes || 0);
-      });
-      const base = new Date();
-      let activeDays = 0;
-      let cells = '';
-      for (let i = 27; i >= 0; i--) {
-        const d = new Date(base.getTime() - i * 86400000);
-        const iso = getLocalISODate(d);
-        const mins = byDate[iso] || 0;
-        if (mins > 0) activeDays++;
-        const lvl = mins >= 360 ? 'lvl-4' : mins >= 240 ? 'lvl-3' : mins >= 120 ? 'lvl-2' : mins > 0 ? 'lvl-1' : '';
-        cells += `<div class="heatmap-cell ${lvl}" title="${iso}: ${formatMinsHM(mins)}">${d.getDate()}</div>`;
-      }
-      grid.innerHTML = cells;
-      setTxt('heatmapActiveDaysBadge', `${activeDays} / 28 Active`);
+      // Full-Year & Monthly Clickable Study Consistency & Ratio Heatmap
+      renderStudyConsistencyCalendar();
     }
 
+    let hmViewMode = 'month'; // 'month' | 'year'
+    let hmYear = new Date().getFullYear();
+    let hmMonth = new Date().getMonth(); // 0-11
+
+    function hmSetView(mode) {
+      hmViewMode = (mode === 'year' || mode === 'challenge31') ? mode : 'month';
+      const b31 = document.getElementById('hmBtn31');
+      const bM = document.getElementById('hmBtnMonth');
+      const bY = document.getElementById('hmBtnYear');
+      if (b31) b31.className = hmViewMode === 'challenge31' ? 'btn btn-primary' : 'btn btn-ghost';
+      if (bM) bM.className = hmViewMode === 'month' ? 'btn btn-primary' : 'btn btn-ghost';
+      if (bY) bY.className = hmViewMode === 'year' ? 'btn btn-primary' : 'btn btn-ghost';
+      renderStudyConsistencyCalendar();
+    }
+
+    function hmShiftPeriod(delta) {
+      if (hmViewMode === 'year') {
+        hmYear += delta;
+      } else {
+        hmMonth += delta;
+        if (hmMonth < 0) { hmMonth = 11; hmYear -= 1; }
+        else if (hmMonth > 11) { hmMonth = 0; hmYear += 1; }
+      }
+      renderStudyConsistencyCalendar();
+    }
+
+    function selectHeatmapDate(iso) {
+      if (!iso) return;
+      changeActiveDate(iso);
+      const studyM = (db.logs || []).filter(l => l.date === iso && l.isStudy).reduce((a, b) => a + (b.minutes || 0), 0);
+      const socialM = (db.logs || []).filter(l => l.date === iso && !l.isStudy && l.mainCategory === 'Social Media').reduce((a, b) => a + (b.minutes || 0), 0);
+      const formatted = new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+      showAsbToast(`Loaded ${formatted} — Study: ${formatMinsHM(studyM)} | Social: ${formatMinsHM(socialM)}`, 'success');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderStudyConsistencyCalendar() {
+      const container = document.getElementById('studyHeatmapContainer');
+      if (!container) return;
+
+      const studyByDate = {};
+      const socialByDate = {};
+      (db.logs || []).forEach(l => {
+        if (!l || !l.date) return;
+        const m = Number(l.minutes || 0);
+        if (l.isStudy) studyByDate[l.date] = (studyByDate[l.date] || 0) + m;
+        else if (l.mainCategory === 'Social Media') socialByDate[l.date] = (socialByDate[l.date] || 0) + m;
+      });
+
+      const goalMins = Math.max(60, Math.round((Number(db.settings?.dailyGoalHours) || 6) * 60));
+
+      const classifyCell = (iso) => {
+        const s = studyByDate[iso] || 0;
+        const soc = socialByDate[iso] || 0;
+        if (s === 0 && soc === 0) return { cls: 'lvl-0', s, soc };
+        if (s === 0 && soc > 0) return { cls: 'lvl-neg', s, soc };
+        if (soc > s) return { cls: 'lvl-neg', s, soc };
+        const ratio = s / goalMins;
+        if (ratio >= 1.0) return { cls: 'lvl-4', s, soc };
+        if (ratio >= 0.65) return { cls: 'lvl-3', s, soc };
+        if (ratio >= 0.35) return { cls: 'lvl-2', s, soc };
+        return { cls: 'lvl-1', s, soc };
+      };
+
+      // Compute full-history current & best positive study streak
+      const allPositiveDates = Object.keys(studyByDate)
+        .filter(k => (studyByDate[k] || 0) > 0 && (studyByDate[k] || 0) >= (socialByDate[k] || 0))
+        .sort();
+      let bestStreak = 0, runStreak = 0, prevMs = null;
+      allPositiveDates.forEach(iso => {
+        const ms = new Date(iso + 'T00:00:00').getTime();
+        if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) runStreak++;
+        else runStreak = 1;
+        if (runStreak > bestStreak) bestStreak = runStreak;
+        prevMs = ms;
+      });
+      let curStreak = 0;
+      const todayCursor = new Date();
+      for (let i = 0; i < 366; i++) {
+        const iso = getLocalISODate(todayCursor);
+        const s = studyByDate[iso] || 0;
+        const soc = socialByDate[iso] || 0;
+        if (s > 0 && s >= soc) curStreak++;
+        else if (i > 0) break;
+        todayCursor.setDate(todayCursor.getDate() - 1);
+      }
+
+      const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const fullMonthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const periodLabelEl = document.getElementById('hmPeriodLabel');
+
+      const topStreakTxt = document.getElementById('topBarStreakText');
+      if (topStreakTxt) topStreakTxt.textContent = `Day ${Math.max(1, curStreak)} Streak`;
+
+      let activeInView = 0;
+      if (hmViewMode === 'challenge31') {
+        if (periodLabelEl) periodLabelEl.textContent = `31-Day Challenge`;
+        const todayEnd = new Date();
+        let htmlGrid = '<div class="heatmap-grid">';
+        for (let i = 30; i >= 0; i--) {
+          const d = new Date(todayEnd.getTime() - i * 86400000);
+          const iso = getLocalISODate(d);
+          const { cls, s, soc } = classifyCell(iso);
+          if (s > 0) activeInView++;
+          const activeCls = iso === activeDate ? ' active-day' : '';
+          const dayNum = 31 - i;
+          const tip = `Day ${dayNum} (${iso}) • Study: ${formatMinsHM(s)} • Social: ${formatMinsHM(soc)}`;
+          htmlGrid += `<div class="heatmap-cell ${cls}${activeCls}" title="${tip}" onclick="selectHeatmapDate('${iso}')"><span style="font-size:8px;opacity:0.8;">D${dayNum}</span><span>${d.getDate()}</span></div>`;
+        }
+        htmlGrid += '</div>';
+        container.innerHTML = htmlGrid;
+      } else if (hmViewMode === 'month') {
+        if (periodLabelEl) periodLabelEl.textContent = `${fullMonthNames[hmMonth]} ${hmYear}`;
+        const firstDay = new Date(hmYear, hmMonth, 1).getDay();
+        const daysInMonth = new Date(hmYear, hmMonth + 1, 0).getDate();
+        let htmlGrid = '<div class="heatmap-weekdays"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="heatmap-grid">';
+        for (let p = 0; p < firstDay; p++) htmlGrid += '<div class="heatmap-cell empty-pad"></div>';
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = `${hmYear}-${String(hmMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const { cls, s, soc } = classifyCell(iso);
+          if (s > 0) activeInView++;
+          const activeCls = iso === activeDate ? ' active-day' : '';
+          const tip = `${iso} • Study: ${formatMinsHM(s)} • Social: ${formatMinsHM(soc)}`;
+          htmlGrid += `<div class="heatmap-cell ${cls}${activeCls}" title="${tip}" onclick="selectHeatmapDate('${iso}')">${day}</div>`;
+        }
+        htmlGrid += '</div>';
+        container.innerHTML = htmlGrid;
+      } else {
+        if (periodLabelEl) periodLabelEl.textContent = `Full Year ${hmYear}`;
+        let yearHtml = '<div class="heatmap-year-wrap">';
+        for (let m = 0; m < 12; m++) {
+          const firstDay = new Date(hmYear, m, 1).getDay();
+          const daysInMonth = new Date(hmYear, m + 1, 0).getDate();
+          let mActive = 0;
+          let mCells = '';
+          for (let p = 0; p < firstDay; p++) mCells += '<div class="heatmap-cell empty-pad"></div>';
+          for (let day = 1; day <= daysInMonth; day++) {
+            const iso = `${hmYear}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const { cls, s, soc } = classifyCell(iso);
+            if (s > 0) { mActive++; activeInView++; }
+            const activeCls = iso === activeDate ? ' active-day' : '';
+            const tip = `${iso} • Study: ${formatMinsHM(s)} • Social: ${formatMinsHM(soc)}`;
+            mCells += `<div class="heatmap-cell ${cls}${activeCls}" title="${tip}" onclick="selectHeatmapDate('${iso}')">${day}</div>`;
+          }
+          yearHtml += `<div class="heatmap-mini-month"><div class="heatmap-mini-title"><span>${monthNames[m]}</span><span style="color:var(--muted);">${mActive}d</span></div><div class="heatmap-mini-grid">${mCells}</div></div>`;
+        }
+        yearHtml += '</div>';
+        container.innerHTML = yearHtml;
+      }
+
+      const badge = document.getElementById('heatmapActiveDaysBadge');
+      if (badge) badge.textContent = `${activeInView} Study Days · Streak ${curStreak}d (Best ${bestStreak}d)`;
+    }
+
+
+    // =========================================================================
+    // SEPARATE BANKING SPEED MATH DRILL ENGINE
+    // =========================================================================
+    const smState = {
+      topic: 'mixed',
+      durationSec: 60, // 0 = 20 Questions Sprint
+      running: false,
+      remainingSec: 60,
+      timerId: null,
+      score: 0,
+      attempted: 0,
+      streak: 0,
+      bestStreak: 0,
+      startMs: 0,
+      currentAnswer: null,
+      currentDisplayAns: ''
+    };
+
+    const SM_FRAC_PCT = [
+      { q: '1/2 as %', a: 50 }, { q: '1/3 as % (2 dec)', a: 33.33 }, { q: '2/3 as % (2 dec)', a: 66.67 },
+      { q: '1/4 as %', a: 25 }, { q: '3/4 as %', a: 75 }, { q: '1/5 as %', a: 20 },
+      { q: '1/6 as % (2 dec)', a: 16.67 }, { q: '5/6 as % (2 dec)', a: 83.33 },
+      { q: '1/7 as % (2 dec)', a: 14.28 }, { q: '2/7 as % (2 dec)', a: 28.57 },
+      { q: '1/8 as %', a: 12.5 }, { q: '3/8 as %', a: 37.5 }, { q: '5/8 as %', a: 62.5 }, { q: '7/8 as %', a: 87.5 },
+      { q: '1/9 as % (2 dec)', a: 11.11 }, { q: '1/11 as % (2 dec)', a: 9.09 },
+      { q: '1/12 as % (2 dec)', a: 8.33 }, { q: '1/15 as % (2 dec)', a: 6.67 }, { q: '1/16 as %', a: 6.25 }
+    ];
+
+    function openSpeedMathApp() {
+      const page = document.getElementById('asbSpeedMathPage');
+      if (page) page.classList.add('open');
+      const best = Number(safeGetLS('asb_speed_math_best') || 0);
+      const pill = document.getElementById('smBestScorePill');
+      if (pill) pill.textContent = `Best: ${best}`;
+    }
+
+    function closeSpeedMathApp() {
+      if (smState.running) smFinishGame();
+      const page = document.getElementById('asbSpeedMathPage');
+      if (page) page.classList.remove('open');
+    }
+
+    function smSelectTopic(topic, btn) {
+      smState.topic = topic;
+      document.querySelectorAll('#smTopicRow .sm-topic-pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function smSelectDuration(sec, btn) {
+      smState.durationSec = sec;
+      document.querySelectorAll('#smModeRow .sm-topic-pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const tEl = document.getElementById('smTimerVal');
+      if (tEl) tEl.textContent = sec === 0 ? '0 / 20' : formatClockMMSS(sec);
+    }
+
+    function smRand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+    function smNextQuestion() {
+      const pool = smState.topic === 'mixed' ? ['add', 'sub', 'mul', 'fracpct', 'sq', 'cube'] : [smState.topic];
+      const pick = pool[smRand(0, pool.length - 1)];
+      let qText = '', ans = 0, hint = '';
+
+      if (pick === 'add') {
+        const a = smRand(28, 495), b = smRand(19, 389);
+        qText = `${a} + ${b}`; ans = a + b; hint = 'ADDITION';
+      } else if (pick === 'sub') {
+        const a = smRand(120, 890), b = smRand(25, a - 15);
+        qText = `${a} − ${b}`; ans = a - b; hint = 'SUBTRACTION';
+      } else if (pick === 'mul') {
+        const a = smRand(12, 35), b = smRand(6, 19);
+        qText = `${a} × ${b}`; ans = a * b; hint = 'MULTIPLICATION';
+      } else if (pick === 'fracpct') {
+        if (Math.random() < 0.5) {
+          const item = SM_FRAC_PCT[smRand(0, SM_FRAC_PCT.length - 1)];
+          qText = item.q; ans = item.a; hint = 'FRACTION → PERCENTAGE';
+        } else {
+          const pcts = [
+            { p: '12.5%', d: 8 }, { p: '25%', d: 4 }, { p: '37.5%', d: 8, m: 3 },
+            { p: '20%', d: 5 }, { p: '16.67%', d: 6 }, { p: '14.28%', d: 7 }, { p: '15%', d: 20, m: 3 }
+          ];
+          const ch = pcts[smRand(0, pcts.length - 1)];
+          const mult = smRand(3, 18);
+          const base = ch.d * mult;
+          qText = `${ch.p} of ${base}`;
+          ans = (ch.m || 1) * mult;
+          hint = 'PERCENTAGE VALUE';
+        }
+      } else if (pick === 'sq') {
+        const n = smRand(11, 40);
+        qText = `${n}²`; ans = n * n; hint = 'SQUARE';
+      } else {
+        const n = smRand(2, 20);
+        qText = `${n}³`; ans = n * n * n; hint = 'CUBE';
+      }
+
+      smState.currentAnswer = ans;
+      smState.currentDisplayAns = String(ans);
+      document.getElementById('smTopicHint').textContent = hint;
+      document.getElementById('smQuestionText').textContent = qText;
+      const inp = document.getElementById('smAnswerInput');
+      if (inp) { inp.value = ''; inp.focus(); }
+    }
+
+    function smUpdateHUD() {
+      const acc = smState.attempted > 0 ? Math.round((smState.score / smState.attempted) * 100) : 100;
+      document.getElementById('smScoreVal').textContent = String(smState.score);
+      document.getElementById('smAccVal').textContent = `${acc}%`;
+      document.getElementById('smStreakVal').textContent = `${smState.streak} 🔥`;
+      if (smState.durationSec === 0) {
+        document.getElementById('smTimerVal').textContent = `${smState.attempted} / 20`;
+      } else {
+        document.getElementById('smTimerVal').textContent = formatClockMMSS(smState.remainingSec);
+      }
+    }
+
+    function smStartGame() {
+      if (smState.timerId) { clearInterval(smState.timerId); smState.timerId = null; }
+      smState.running = true;
+      smState.score = 0;
+      smState.attempted = 0;
+      smState.streak = 0;
+      smState.bestStreak = 0;
+      smState.startMs = Date.now();
+      smState.remainingSec = smState.durationSec;
+
+      document.getElementById('smSummaryCard').style.display = 'none';
+      document.getElementById('smStartBtn').style.display = 'none';
+      document.getElementById('smStopBtn').style.display = 'inline-flex';
+      document.getElementById('smAnswerInput').disabled = false;
+      document.getElementById('smSubmitBtn').disabled = false;
+      document.getElementById('smSkipBtn').disabled = false;
+      document.getElementById('smFeedbackLine').textContent = '';
+
+      smUpdateHUD();
+      smNextQuestion();
+
+      if (smState.durationSec > 0) {
+        smState.timerId = setInterval(() => {
+          smState.remainingSec -= 1;
+          smUpdateHUD();
+          if (smState.remainingSec <= 0) smFinishGame();
+        }, 1000);
+      }
+    }
+
+    function smFlashBox(ok) {
+      const box = document.getElementById('smQuestionBox');
+      if (!box) return;
+      box.classList.remove('flash-ok', 'flash-bad');
+      void box.offsetWidth;
+      box.classList.add(ok ? 'flash-ok' : 'flash-bad');
+      setTimeout(() => box.classList.remove('flash-ok', 'flash-bad'), 260);
+    }
+
+    function smSubmitAnswer() {
+      if (!smState.running) return;
+      const raw = document.getElementById('smAnswerInput').value.trim().replace('%', '');
+      if (!raw) return;
+      const val = Number(raw);
+      smState.attempted += 1;
+      const isRight = !Number.isNaN(val) && Math.abs(val - smState.currentAnswer) <= 0.12;
+      if (isRight) {
+        smState.score += 1;
+        smState.streak += 1;
+        if (smState.streak > smState.bestStreak) smState.bestStreak = smState.streak;
+        document.getElementById('smFeedbackLine').textContent = '✓ Correct!';
+        document.getElementById('smFeedbackLine').style.color = 'var(--success)';
+        smFlashBox(true);
+      } else {
+        smState.streak = 0;
+        document.getElementById('smFeedbackLine').textContent = `✗ Answer: ${smState.currentDisplayAns}`;
+        document.getElementById('smFeedbackLine').style.color = 'var(--danger)';
+        smFlashBox(false);
+      }
+      smUpdateHUD();
+      if (smState.durationSec === 0 && smState.attempted >= 20) {
+        smFinishGame();
+      } else {
+        smNextQuestion();
+      }
+    }
+
+    function smSkipQuestion() {
+      if (!smState.running) return;
+      smState.attempted += 1;
+      smState.streak = 0;
+      document.getElementById('smFeedbackLine').textContent = `Skipped — Answer was ${smState.currentDisplayAns}`;
+      document.getElementById('smFeedbackLine').style.color = 'var(--warning)';
+      smUpdateHUD();
+      if (smState.durationSec === 0 && smState.attempted >= 20) smFinishGame();
+      else smNextQuestion();
+    }
+
+    function smFinishGame() {
+      smState.running = false;
+      if (smState.timerId) { clearInterval(smState.timerId); smState.timerId = null; }
+      document.getElementById('smStartBtn').style.display = 'inline-flex';
+      document.getElementById('smStopBtn').style.display = 'none';
+      document.getElementById('smAnswerInput').disabled = true;
+      document.getElementById('smSubmitBtn').disabled = true;
+      document.getElementById('smSkipBtn').disabled = true;
+
+      const elapsedSec = Math.max(1, Math.round((Date.now() - smState.startMs) / 1000));
+      const acc = smState.attempted > 0 ? Math.round((smState.score / smState.attempted) * 100) : 0;
+      const avgSec = smState.attempted > 0 ? (elapsedSec / smState.attempted).toFixed(1) : '0.0';
+      const prevBest = Number(safeGetLS('asb_speed_math_best') || 0);
+      if (smState.score > prevBest) safeSetLS('asb_speed_math_best', String(smState.score));
+      const newBest = Math.max(prevBest, smState.score);
+      document.getElementById('smBestScorePill').textContent = `Best: ${newBest}`;
+      const badge = document.getElementById('drawerSpeedMathBestBadge');
+      if (badge) badge.textContent = `Best ${newBest}`;
+
+      document.getElementById('smSummaryCard').style.display = 'flex';
+      document.getElementById('smSummaryText').innerHTML = `Score: <strong>${smState.score} / ${smState.attempted}</strong> (${acc}% accuracy) · Best Streak: <strong>${smState.bestStreak}</strong> · Avg Speed: <strong>${avgSec}s / Q</strong>`;
+    }
   </script>
 </body>
 </html>
