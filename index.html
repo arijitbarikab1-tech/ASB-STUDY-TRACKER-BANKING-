@@ -1412,6 +1412,38 @@
     }
     .sm-question-box.flash-ok { border-color: var(--success); background: rgba(16, 185, 129, 0.14); }
     .sm-question-box.flash-bad { border-color: var(--danger); background: rgba(239, 68, 68, 0.14); }
+    .desktop-main-workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 960px) {
+      .desktop-main-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .desktop-main-workspace > #trackerSection {
+        grid-column: 1;
+        grid-row: 1;
+      }
+      .desktop-main-workspace > #todoSectionWrapper {
+        grid-column: 1;
+        grid-row: 2;
+        margin-top: 0 !important;
+      }
+      .desktop-main-workspace > #efficiencyHeatmapSection {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+      .desktop-main-workspace > #efficiencyHeatmapSection .section-divider {
+        margin-top: 0;
+      }
+      .desktop-main-workspace > #efficiencyHeatmapSection .analytics-grid {
+        grid-template-columns: 1fr !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1689,6 +1721,7 @@
         <div class="pinned-scroll" id="pinnedTodoStrip"></div>
       </div>
 
+      <div class="desktop-main-workspace">
       <div id="trackerSection" style="display:flex; flex-direction:column; gap:14px;">
         <!-- CARD 1: STUDY & ACTIVITY LOGGER -->
         <div class="card">
@@ -1859,7 +1892,7 @@
         </div>
       </div>
 
-      <div style="margin-top:4px;">
+      <div id="todoSectionWrapper" style="margin-top:4px;">
         <!-- CARD 2: STRUCTURED TO-DO PLANNER -->
         <div class="card" id="todoSection">
           <div class="card-title">
@@ -1917,6 +1950,8 @@
 
           <div class="list-scroll" id="todoList"></div>
         </div>
+      </div>
+
       </div>
 
       <!-- DEEP ANALYTICS -->
